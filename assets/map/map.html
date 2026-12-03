@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <title>Richwell Colleges Campus Map</title>
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  >
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --panel: rgba(15, 23, 42, .90);
+      --panel-border: rgba(255, 255, 255, .16);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #a78bfa;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body, #map { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { background: #0f172a; color: var(--text); }
+    body.map-fullscreen { position: fixed; z-index: 9999; inset: 0; }
+    #map { background: #182334; }
+
+    .map-panel {
+      position: absolute;
+      z-index: 1000;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 10px 32px rgba(0, 0, 0, .30);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+    }
+
+    .location-card {
+      top: max(14px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      width: min(340px, calc(100vw - 106px));
+      padding: 14px 16px;
+      border-radius: 18px;
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      margin-bottom: 5px;
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.3px;
+    }
+    .location-card h1 { margin: 0; font-size: 14px; line-height: 1.3; }
+    .address { margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .coordinates {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 12px;
+      margin-top: 11px;
+      color: #e2e8f0;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    .elevation { grid-column: 1 / -1; color: var(--muted); }
+
+    .control-stack {
+      position: absolute;
+      z-index: 1000;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .control-button, .layer-button {
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--panel-border);
+      color: var(--text);
+      background: var(--panel);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, .28);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+      cursor: pointer;
+      transition: background .18s ease, transform .18s ease, border-color .18s ease;
+    }
+    .control-button {
+      width: 44px;
+      height: 44px;
+      border-radius: 15px;
+      font-size: 20px;
+    }
+    .tilt-button { font-size: 13px; font-weight: 700; }
+    .control-button:hover, .layer-button:hover { background: rgba(71, 85, 105, .94); }
+    .control-button:active, .layer-button:active { transform: scale(.95); }
+    .control-button:focus-visible, .layer-button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .layer-menu {
+      display: flex;
+      padding: 4px;
+      gap: 3px;
+      border-radius: 15px;
+    }
+    .layer-button {
+      min-height: 34px;
+      padding: 0 9px;
+      border-color: transparent;
+      border-radius: 10px;
+      background: transparent;
+      box-shadow: none;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .layer-button[aria-pressed="true"] {
+      color: #fff;
+      background: #6d4ad1;
+    }
+
+    .zoom-controls {
+      position: absolute;
+      z-index: 1000;
+      bottom: max(88px, calc(env(safe-area-inset-bottom) + 72px));
+      left: max(14px, env(safe-area-inset-left));
+      display: grid;
+      gap: 7px;
+    }
+    .zoom-controls .control-button { font-size: 24px; }
+    #rotate {
+      font-size: 19px;
+      font-weight: 800;
+    }
+
+    .leaflet-control-attribution {
+      max-width: min(78vw, 480px);
+      border-radius: 8px 0 0 0;
+      color: #e2e8f0 !important;
+      background: rgba(15, 23, 42, .78) !important;
+      font-size: 10px !important;
+    }
+    .leaflet-control-attribution a { color: #c4b5fd !important; }
+    .leaflet-control-scale-line {
+      border: 1px solid rgba(255, 255, 255, .8) !important;
+      border-top: 0 !important;
+      color: #fff !important;
+      background: rgba(15, 23, 42, .75) !important;
+      text-shadow: 0 1px #000 !important;
+    }
+    .leaflet-bottom.leaflet-left { bottom: max(22px, env(safe-area-inset-bottom)); }
+    .leaflet-control-scale { margin-left: 72px !important; }
+
+    .campus-pin {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border: 3px solid #fff;
+      border-radius: 50% 50% 50% 4px;
+      color: #fff;
+      background: #6d4ad1;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, .5);
+      font-size: 19px;
+      transform: rotate(-45deg);
+    }
+    .campus-pin span { transform: rotate(45deg); }
+    .report-pin {
+      width: 17px;
+      height: 17px;
+      border: 3px solid #fff;
+      border-radius: 50%;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .6);
+    }
+    .report-pin.lost { background: #ef4444; }
+    .report-pin.found { background: #10b981; }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      color: #f8fafc;
+      background: #111827;
+    }
+    .leaflet-popup-content { min-width: 190px; margin: 12px 14px; }
+    .popup-title { margin: 0 0 7px; color: #fff; font-size: 14px; font-weight: 800; }
+    .popup-line { margin: 4px 0; color: #cbd5e1; font-size: 12px; line-height: 1.4; }
+    .popup-action {
+      margin-top: 9px;
+      padding: 7px 10px;
+      border: 0;
+      border-radius: 8px;
+      color: #fff;
+      background: #6d4ad1;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tile-error {
+      position: absolute;
+      z-index: 900;
+      right: 14px;
+      bottom: max(32px, env(safe-area-inset-bottom));
+      left: 14px;
+      display: none;
+      padding: 10px 12px;
+      border: 1px solid rgba(248, 113, 113, .45);
+      border-radius: 12px;
+      color: #fee2e2;
+      background: rgba(127, 29, 29, .92);
+      font-size: 12px;
+      text-align: center;
+    }
+    .tile-error.visible { display: block; }
+    .map-loading {
+      position: absolute;
+      z-index: 850;
+      top: 50%;
+      left: 50%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 15px;
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      color: #fff;
+      background: var(--panel);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, .28);
+      transform: translate(-50%, -50%);
+      font-size: 12px;
+      pointer-events: none;
+    }
+    .map-loading.hidden { display: none; }
+    .loading-spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255, 255, 255, .25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 520px) {
+      .location-card { width: min(310px, calc(100vw - 86px)); padding: 12px; }
+      .location-card h1 { font-size: 13px; }
+      .coordinates { font-size: 10px; }
+      .control-stack { gap: 7px; }
+      .control-button { width: 40px; height: 40px; border-radius: 13px; }
+      .layer-button { min-height: 31px; padding: 0 7px; font-size: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="map" role="application" aria-label="Interactive satellite map of Richwell Colleges"></div>
+  <div id="map-loading" class="map-loading" role="status">
+    <span class="loading-spinner"></span>
+    <span>Loading map imagery…</span>
+  </div>
+  <section class="map-panel location-card" aria-label="Campus coordinates">
+    <div class="eyebrow">CAMPUS LOCATION</div>
+    <h1>__CAMPUS_NAME__</h1>
+    <div class="address">Plaridel, Bulacan, Philippines</div>
+    <div class="coordinates">
+      <span>__CAMPUS_LATITUDE__° N</span>
+      <span>__CAMPUS_LONGITUDE__° E</span>
+      <span class="elevation">Elevation: __CAMPUS_ELEVATION__ m</span>
+    </div>
+  </section>
+
+  <div class="control-stack" aria-label="Map controls">
+    <div class="map-panel layer-menu" role="group" aria-label="Map layer">
+      <button class="layer-button" type="button" data-layer="satellite" aria-pressed="true">Satellite</button>
+      <button class="layer-button" type="button" data-layer="street" aria-pressed="false">Street</button>
+      <button class="layer-button" type="button" data-layer="hybrid" aria-pressed="false">Hybrid</button>
+    </div>
+    <button class="control-button" id="locate" type="button" title="Show my location" aria-label="Show my location">◎</button>
+    <button class="control-button" id="reset" type="button" title="Reset to Richwell Colleges" aria-label="Reset to Richwell Colleges">⌖</button>
+    <button class="control-button tilt-button" id="tilt" type="button" title="Switch to 3D view" aria-label="Switch to 3D view" aria-pressed="false">3D</button>
+    <button class="control-button" id="rotate" type="button" title="Rotate map in 3D" aria-label="Rotate map in 3D">↻</button>
+    <button class="control-button" id="fullscreen" type="button" title="Toggle full screen" aria-label="Toggle full screen">⛶</button>
+  </div>
+
+  <div class="zoom-controls" aria-label="Zoom controls">
+    <button class="control-button" id="zoom-in" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+    <button class="control-button" id="zoom-out" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+  </div>
+  <div id="tile-error" class="tile-error" role="status"></div>
+
+  <script
+    src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.5.3/dist/leaflet-rotate.js"></script>
+  <script>
+    (() => {
+      const CAMPUS = [__CAMPUS_PIN_LATITUDE__, __CAMPUS_PIN_LONGITUDE__];
+      const INITIAL_ZOOM = __INITIAL_ZOOM__;
+      const reports = __REPORTS_JSON__;
+      const errorNotice = document.getElementById('tile-error');
+      const mapLoading = document.getElementById('map-loading');
+      const hideMapLoading = () => mapLoading.classList.add('hidden');
+
+      function notifyFlutter(event, extra = {}) {
+        if (window.FlutterChannel && window.FlutterChannel.postMessage) {
+          window.FlutterChannel.postMessage(JSON.stringify({ event, ...extra }));
+        } else if (window.parent !== window) {
+          window.parent.postMessage(
+            { source: 'richtrieve-campus-map', event, ...extra },
+            '*'
+          );
+        }
+      }
+
+      if (!window.L) {
+        hideMapLoading();
+        errorNotice.textContent = 'The map library could not be loaded. Check your internet connection and retry.';
+        errorNotice.classList.add('visible');
+        notifyFlutter('map_error', { message: errorNotice.textContent });
+        return;
+      }
+
+      const attributionImagery =
+        'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community';
+      const attributionPlaces =
+        'Labels &copy; Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS user community';
+      const satellite = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        { maxZoom: 19, attribution: attributionImagery, crossOrigin: true }
+      );
+      const streets = L.tileLayer(
+        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        {
+          maxZoom: 19,
+          subdomains: 'abc',
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+        }
+      );
+      const transportLabels = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+        { maxZoom: 19, attribution: attributionPlaces, crossOrigin: true }
+      );
+      const placeLabels = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+        { maxZoom: 19, attribution: attributionPlaces, crossOrigin: true }
+      );
+
+      const map = L.map('map', {
+        center: CAMPUS,
+        zoom: INITIAL_ZOOM,
+        minZoom: 3,
+        maxZoom: 19,
+        zoomSnap: 0.25,
+        zoomDelta: 0.5,
+        rotate: true,
+        touchRotate: true,
+        touchPitch: true,
+        pitchDrag: true,
+        shiftKeyRotate: true,
+        rotateControl: false,
+        wheelPxPerZoomLevel: 90,
+        zoomAnimation: true,
+        fadeAnimation: true,
+        markerZoomAnimation: true,
+        tap: true,
+        attributionControl: true
+      });
+
+      const attribution = L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map);
+      L.control.scale({ position: 'bottomleft', metric: true, imperial: true, maxWidth: 120 }).addTo(map);
+      satellite.addTo(map);
+      let activeLayer = 'satellite';
+      let tileErrorCount = 0;
+      let tileErrorTimer;
+      let isMapFullscreen = false;
+      let is3DView = false;
+      const tiltButton = document.getElementById('tilt');
+
+      function updateTiltButton(is3D) {
+        is3DView = is3D;
+        const label = is3D ? 'Switch to 2D view' : 'Switch to 3D view';
+        tiltButton.textContent = is3D ? '2D' : '3D';
+        tiltButton.title = label;
+        tiltButton.setAttribute('aria-label', label);
+        tiltButton.setAttribute('aria-pressed', String(is3D));
+      }
+
+      function setTiltView(is3D) {
+        if (typeof map.setPitch !== 'function') {
+          showTileError('Map tilt is unavailable. Check your internet connection.');
+          return;
+        }
+        map.setPitch(is3D ? 55 : 0, { animate: true, duration: 0.45 });
+        updateTiltButton(is3D);
+      }
+
+      map.on('pitch', () => updateTiltButton(map.getPitch() > 1));
+
+      function showTileError(message) {
+        errorNotice.textContent = message;
+        errorNotice.classList.add('visible');
+        notifyFlutter('map_error', { message });
+      }
+
+      function trackTiles(layer) {
+        layer.on('tileerror', () => {
+          tileErrorCount += 1;
+          if (tileErrorCount >= 3) {
+            showTileError('Map imagery is temporarily unavailable. Check your internet connection.');
+          }
+        });
+        layer.on('tileload', () => {
+          tileErrorCount = 0;
+          hideMapLoading();
+          errorNotice.classList.remove('visible');
+          clearTimeout(tileErrorTimer);
+          tileErrorTimer = setTimeout(() => notifyFlutter('map_recovered'), 500);
+        });
+      }
+      [satellite, streets, transportLabels, placeLabels].forEach(trackTiles);
+
+      function setLayer(layerName) {
+        [satellite, streets, transportLabels, placeLabels].forEach((layer) => {
+          if (map.hasLayer(layer)) map.removeLayer(layer);
+        });
+        if (layerName === 'street') {
+          streets.addTo(map);
+        } else if (layerName === 'hybrid') {
+          satellite.addTo(map);
+          transportLabels.addTo(map);
+          placeLabels.addTo(map);
+        } else {
+          satellite.addTo(map);
+          layerName = 'satellite';
+        }
+        activeLayer = layerName;
+        document.querySelectorAll('[data-layer]').forEach((button) => {
+          button.setAttribute('aria-pressed', String(button.dataset.layer === activeLayer));
+        });
+      }
+
+      const campusIcon = L.divIcon({
+        className: '',
+        html: '<div class="campus-pin" aria-label="Richwell Colleges"><span>⌂</span></div>',
+        iconSize: [38, 38],
+        iconAnchor: [19, 34],
+        popupAnchor: [0, -31]
+      });
+      const campusMarker = L.marker(CAMPUS, { icon: campusIcon, title: '__CAMPUS_NAME__' }).addTo(map);
+      const campusPopup = document.createElement('div');
+      campusPopup.innerHTML =
+        '<div class="popup-title">__CAMPUS_NAME__</div>' +
+        '<div class="popup-line">__CAMPUS_PLUS_CODE__</div>' +
+        '<div class="popup-line">__CAMPUS_ADDRESS__</div>' +
+          '<div class="popup-line">__CAMPUS_LATITUDE__° N, __CAMPUS_LONGITUDE__° E</div>' +
+          '<div class="popup-line">Elevation: __CAMPUS_ELEVATION__ meters</div>';
+      campusMarker.bindPopup(campusPopup, { closeButton: true, autoPan: true });
+      campusMarker.openPopup();
+
+      const userIcon = L.divIcon({
+        className: '',
+        html: '<div style="width:18px;height:18px;border:3px solid white;border-radius:50%;background:#38bdf8;box-shadow:0 0 0 7px rgba(56,189,248,.26),0 2px 8px #000"></div>',
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+      let userMarker;
+      window.showCurrentLocation = (latitude, longitude) => {
+        const point = [Number(latitude), Number(longitude)];
+        if (!Number.isFinite(point[0]) || !Number.isFinite(point[1])) return;
+        if (userMarker) map.removeLayer(userMarker);
+        userMarker = L.marker(point, { icon: userIcon, title: 'Your location' })
+          .bindPopup('You are here')
+          .addTo(map);
+        map.flyTo(point, Math.max(map.getZoom(), 17), { duration: 1.1 });
+        userMarker.openPopup();
+      };
+
+      function makeReportPopup(item) {
+        const card = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'popup-title';
+        title.textContent = item.title || 'Reported item';
+        const category = document.createElement('div');
+        category.className = 'popup-line';
+        category.textContent = (item.type || 'reported').toUpperCase() + ' · ' + (item.category || 'Other');
+        const location = document.createElement('div');
+        location.className = 'popup-line';
+        location.textContent = item.location || '';
+        card.append(title, category, location);
+        if (item.description) {
+          const description = document.createElement('div');
+          description.className = 'popup-line';
+          description.textContent = item.description;
+          card.append(description);
+        }
+        const button = document.createElement('button');
+        button.className = 'popup-action';
+        button.type = 'button';
+        button.textContent = 'View full report';
+        button.addEventListener('click', () => notifyFlutter('item_clicked', { id: String(item.id) }));
+        card.append(button);
+        return card;
+      }
+
+      reports.forEach((item) => {
+        const latitude = Number(item.lat);
+        const longitude = Number(item.lon);
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+        const icon = L.divIcon({
+          className: '',
+          html: '<div class="report-pin ' + (item.type === 'lost' ? 'lost' : 'found') + '"></div>',
+          iconSize: [17, 17],
+          iconAnchor: [8, 8]
+        });
+        L.marker([latitude, longitude], { icon, title: item.title || 'Reported item' })
+          .bindPopup(makeReportPopup(item), { closeButton: true })
+          .addTo(map);
+      });
+
+      document.querySelectorAll('[data-layer]').forEach((button) => {
+        button.addEventListener('click', () => setLayer(button.dataset.layer));
+      });
+      document.getElementById('zoom-in').addEventListener('click', () => map.zoomIn(0.5));
+      document.getElementById('zoom-out').addEventListener('click', () => map.zoomOut(0.5));
+      document.getElementById('reset').addEventListener('click', () => {
+        if (typeof map.resetNorthPitch === 'function') {
+          map.resetNorthPitch({ animate: true, duration: 0.6 });
+        }
+        updateTiltButton(false);
+        map.flyTo(CAMPUS, INITIAL_ZOOM, { duration: 1.1 });
+        campusMarker.openPopup();
+      });
+      tiltButton.addEventListener('click', () => setTiltView(!is3DView));
+      document.getElementById('rotate').addEventListener('click', () => {
+        if (typeof map.setBearing !== 'function' || typeof map.setPitch !== 'function') {
+          showTileError('Map rotation is unavailable. Check your internet connection.');
+          return;
+        }
+        setTiltView(true);
+        map.setBearing((map.getBearing() + 45) % 360, {
+          animate: true,
+          duration: 0.45
+        });
+      });
+      document.getElementById('locate').addEventListener('click', () => {
+        if (window.FlutterChannel && window.FlutterChannel.postMessage) {
+          notifyFlutter('current_location_requested');
+          return;
+        }
+        if (!navigator.geolocation) {
+          showTileError('This browser does not support location access.');
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (position) => window.showCurrentLocation(position.coords.latitude, position.coords.longitude),
+          (error) => showTileError(error.message || 'Location permission was denied.'),
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
+        );
+      });
+      document.getElementById('fullscreen').addEventListener('click', async (event) => {
+        isMapFullscreen = !isMapFullscreen;
+        document.body.classList.toggle('map-fullscreen', isMapFullscreen);
+        notifyFlutter('fullscreen_changed', { isFullscreen: isMapFullscreen });
+        if (isMapFullscreen && document.documentElement.requestFullscreen) {
+          try {
+            await document.documentElement.requestFullscreen();
+          } catch (_) {
+            // The Flutter shell still expands the map when native fullscreen is unavailable.
+          }
+        } else if (!isMapFullscreen && document.fullscreenElement) {
+          try {
+            await document.exitFullscreen();
+          } catch (_) {
+            // The Flutter shell still restores navigation.
+          }
+        }
+        map.invalidateSize();
+      });
+      document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement && isMapFullscreen) {
+          isMapFullscreen = false;
+          document.body.classList.remove('map-fullscreen');
+          notifyFlutter('fullscreen_changed', { isFullscreen: false });
+        }
+      });
+      window.addEventListener('resize', () => map.invalidateSize({ debounceMoveend: true }));
+      map.whenReady(() => notifyFlutter('map_ready'));
+      setTimeout(() => map.invalidateSize(), 100);
+    })();
+  </script>
+</body>
+</html>
