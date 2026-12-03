@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/constants/app_colors.dart';
+import '../../../../shared/widgets/buttons/press_scale.dart';
 
 class SocialLoginButton extends StatelessWidget {
   final String text;
@@ -15,15 +17,24 @@ class SocialLoginButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        side: const BorderSide(color: AppColors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    return PressScale(
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+          side: const BorderSide(color: AppColors.border),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppColors.buttonRadius),
+          ),
+        ),
+        icon: Icon(icon, color: AppColors.textPrimary),
+        label: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: AppColors.textPrimary),
+        ),
+        onPressed: onPressed,
       ),
-      icon: Icon(icon, color: AppColors.textPrimary),
-      label: Text(text, style: const TextStyle(color: AppColors.textPrimary)),
-      onPressed: onPressed,
     );
   }
 }

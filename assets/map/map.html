@@ -134,6 +134,40 @@
       gap: 7px;
     }
     .zoom-controls .control-button { font-size: 24px; }
+    .coordinate-card {
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(20px, env(safe-area-inset-bottom));
+      max-width: min(320px, calc(100vw - 100px));
+      padding: 11px 14px;
+      border-radius: 14px;
+    }
+    .coordinate-label {
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .5px;
+    }
+    .coordinate-value {
+      margin-top: 4px;
+      color: #fff;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.4;
+    }
+    .coordinate-hint {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.35;
+    }
+    .coordinate-marker {
+      width: 22px;
+      height: 22px;
+      border: 3px solid #fff;
+      border-radius: 50%;
+      background: #5945db;
+      box-shadow: 0 0 0 5px rgba(89, 69, 219, .28), 0 2px 8px #000;
+    }
     #rotate {
       font-size: 19px;
       font-weight: 800;
@@ -247,7 +281,10 @@
       .location-card { width: min(310px, calc(100vw - 86px)); padding: 12px; }
       .location-card h1 { font-size: 13px; }
       .coordinates { font-size: 10px; }
-      .control-stack { gap: 7px; }
+      .control-stack {
+        top: max(128px, calc(env(safe-area-inset-top) + 128px));
+        gap: 7px;
+      }
       .control-button { width: 40px; height: 40px; border-radius: 13px; }
       .layer-button { min-height: 31px; padding: 0 7px; font-size: 9px; }
     }
@@ -272,7 +309,8 @@
 
   <div class="control-stack" aria-label="Map controls">
     <div class="map-panel layer-menu" role="group" aria-label="Map layer">
-      <button class="layer-button" type="button" data-layer="satellite" aria-pressed="true">Satellite</button>
+      <button class="layer-button" type="button" data-layer="campus" aria-pressed="true">Campus</button>
+      <button class="layer-button" type="button" data-layer="satellite" aria-pressed="false">Satellite</button>
       <button class="layer-button" type="button" data-layer="street" aria-pressed="false">Street</button>
       <button class="layer-button" type="button" data-layer="hybrid" aria-pressed="false">Hybrid</button>
     </div>
@@ -286,6 +324,11 @@
   <div class="zoom-controls" aria-label="Zoom controls">
     <button class="control-button" id="zoom-in" type="button" title="Zoom in" aria-label="Zoom in">+</button>
     <button class="control-button" id="zoom-out" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+  </div>
+  <div class="map-panel coordinate-card" role="status" aria-live="polite">
+    <div class="coordinate-label">TAP MAP TO PLACE A PIN</div>
+    <div class="coordinate-value" id="selected-coordinates">No location selected</div>
+    <div class="coordinate-hint">Campus image alignment is approximate; use Satellite for precise placement.</div>
   </div>
   <div id="tile-error" class="tile-error" role="status"></div>
 
@@ -347,6 +390,10 @@
         'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
         { maxZoom: 19, attribution: attributionPlaces, crossOrigin: true }
       );
+      const campusImageBounds = [
+        [__CAMPUS_IMAGE_SOUTH__, __CAMPUS_IMAGE_WEST__],
+        [__CAMPUS_IMAGE_NORTH__, __CAMPUS_IMAGE_EAST__]
+      ];
 
       const map = L.map('map', {
         center: CAMPUS,
@@ -372,7 +419,12 @@
       const attribution = L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map);
       L.control.scale({ position: 'bottomleft', metric: true, imperial: true, maxWidth: 120 }).addTo(map);
       satellite.addTo(map);
-      let activeLayer = 'satellite';
+      const campusImage = L.imageOverlay(
+        '__CAMPUS_IMAGE_DATA__',
+        campusImageBounds,
+        { opacity: 1, interactive: false }
+      ).addTo(map);
+      let activeLayer = 'campus';
       let tileErrorCount = 0;
       let tileErrorTimer;
       let isMapFullscreen = false;
@@ -408,7 +460,7 @@
       function trackTiles(layer) {
         layer.on('tileerror', () => {
           tileErrorCount += 1;
-          if (tileErrorCount >= 3) {
+          if (tileErrorCount >= 3 && activeLayer !== 'campus') {
             showTileError('Map imagery is temporarily unavailable. Check your internet connection.');
           }
         });
@@ -421,12 +473,20 @@
         });
       }
       [satellite, streets, transportLabels, placeLabels].forEach(trackTiles);
+      campusImage.on('load', hideMapLoading);
+      campusImage.on('error', () => {
+        hideMapLoading();
+        showTileError('The campus image could not be loaded. Switch to Satellite to continue.');
+      });
 
       function setLayer(layerName) {
-        [satellite, streets, transportLabels, placeLabels].forEach((layer) => {
+        [satellite, streets, transportLabels, placeLabels, campusImage].forEach((layer) => {
           if (map.hasLayer(layer)) map.removeLayer(layer);
         });
-        if (layerName === 'street') {
+        if (layerName === 'campus') {
+          satellite.addTo(map);
+          campusImage.addTo(map);
+        } else if (layerName === 'street') {
           streets.addTo(map);
         } else if (layerName === 'hybrid') {
           satellite.addTo(map);
@@ -459,6 +519,35 @@
           '<div class="popup-line">Elevation: __CAMPUS_ELEVATION__ meters</div>';
       campusMarker.bindPopup(campusPopup, { closeButton: true, autoPan: true });
       campusMarker.openPopup();
+
+      const coordinateValue = document.getElementById('selected-coordinates');
+      const coordinateIcon = L.divIcon({
+        className: '',
+        html: '<div class="coordinate-marker"></div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
+      });
+      let selectedCoordinateMarker;
+      function showSelectedCoordinates(point) {
+        const latitude = Number(point.lat);
+        const longitude = Number(point.lng);
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+        coordinateValue.textContent =
+          latitude.toFixed(6) + '° N, ' + longitude.toFixed(6) + '° E';
+        if (selectedCoordinateMarker) {
+          selectedCoordinateMarker.setLatLng(point);
+        } else {
+          selectedCoordinateMarker = L.marker(point, {
+            icon: coordinateIcon,
+            draggable: true,
+            title: 'Selected coordinates'
+          }).addTo(map);
+          selectedCoordinateMarker.on('dragend', () => {
+            showSelectedCoordinates(selectedCoordinateMarker.getLatLng());
+          });
+        }
+      }
+      map.on('click', (event) => showSelectedCoordinates(event.latlng));
 
       const userIcon = L.divIcon({
         className: '',
@@ -587,7 +676,11 @@
         }
       });
       window.addEventListener('resize', () => map.invalidateSize({ debounceMoveend: true }));
-      map.whenReady(() => notifyFlutter('map_ready'));
+      map.whenReady(() => {
+        map.fitBounds(campusImageBounds, { padding: [24, 24], animate: false });
+        hideMapLoading();
+        notifyFlutter('map_ready');
+      });
       setTimeout(() => map.invalidateSize(), 100);
     })();
   </script>

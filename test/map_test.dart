@@ -26,7 +26,18 @@ void main() {
       expect(document, contains('leaflet@1.9.4'));
       expect(document, contains('ArcGIS/rest/services/World_Imagery'));
       expect(document, contains('tile.openstreetmap.org'));
+      expect(document, contains('data-layer="campus"'));
       expect(document, contains('data-layer="hybrid"'));
+      expect(document, contains('data:image/jpeg;base64,'));
+      expect(document, isNot(contains('__CAMPUS_IMAGE_DATA__')));
+      expect(document, contains('L.imageOverlay('));
+      expect(
+        document,
+        contains(
+          "map.on('click', (event) => showSelectedCoordinates(event.latlng))",
+        ),
+      );
+      expect(document, contains("selectedCoordinateMarker.on('dragend'"));
       expect(document, contains('14.9066389° N, 120.8945528° E'));
       expect(document, contains('const CAMPUS = [14.90602, 120.89548]'));
       expect(document, contains('WV4W+F56'));

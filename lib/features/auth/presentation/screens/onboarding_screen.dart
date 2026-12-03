@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/app_dimensions.dart';
+import '../../../../shared/widgets/primary_button.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -15,28 +18,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   static const _pages = [
     _OnboardingPage(
-      gradient: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
-      icon: Icons.shield_moon_rounded,
+      accent: AppColors.primary,
+      icon: Icons.shield_outlined,
       title: 'Safe & Private',
-      subtitle:
-          'Your identity stays masked until a verified handover. We snap locations to campus landmarks — never your exact spot.',
-      tag: 'Privacy First',
+      subtitle: 'Your identity stays private while you arrange a verified handover. Locations are shared as campus landmarks.',
+      tag: 'Privacy first',
     ),
     _OnboardingPage(
-      gradient: [Color(0xFF0EA5E9), Color(0xFF4F46E5)],
-      icon: Icons.location_city_rounded,
-      title: 'Richwell Campus\nCoverage',
-      subtitle:
-          'Richtrieve is built for Richwell Colleges, Inc. — Plaridel, Bulacan. Every pin, alert and meetup is within your campus.',
-      tag: 'Your Campus',
+      accent: AppColors.found,
+      icon: Icons.location_on_outlined,
+      title: 'Made for your campus',
+      subtitle: 'Find and return belongings across Richwell Colleges, Inc. in Plaridel, Bulacan.',
+      tag: 'Your campus',
     ),
     _OnboardingPage(
-      gradient: [Color(0xFF10B981), Color(0xFF0EA5E9)],
-      icon: Icons.flash_on_rounded,
-      title: 'Report in\nUnder 30s',
-      subtitle:
-          'Photo → Category → Location. Three taps and your item is live. Nearby students get an instant push alert.',
-      tag: 'Ultra Fast',
+      accent: AppColors.primary,
+      icon: Icons.add_a_photo_outlined,
+      title: 'Report in a few steps',
+      subtitle: 'Add a photo, describe the item, and share a safe public location with your campus community.',
+      tag: 'Quick to use',
     ),
   ];
 
@@ -47,201 +47,196 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _nextPage() {
-    if (_currentPage < _pages.length - 1) {
+    if (_currentPage == _pages.length - 1) {
+      context.go('/login');
+      return;
+    }
+
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.jumpToPage(_currentPage + 1);
+    } else {
       _controller.nextPage(
-        duration: const Duration(milliseconds: 400),
+        duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
       );
-    } else {
-      context.go('/login');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
-        children: [
-          PageView.builder(
-            controller: _controller,
-            onPageChanged: (i) => setState(() => _currentPage = i),
-            itemCount: _pages.length,
-            itemBuilder: (context, index) =>
-                _OnboardingPageView(page: _pages[index]),
-          ),
-
-          // Page dots
-          Positioned(
-            bottom: 120,
-            left: 0,
-            right: 0,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(_pages.length, (i) {
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: _currentPage == i ? 24 : 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: _currentPage == i
-                        ? Colors.white
-                        : Colors.white.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                );
-              }),
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: PageView.builder(
+                controller: _controller,
+                onPageChanged: (index) => setState(() => _currentPage = index),
+                itemCount: _pages.length,
+                itemBuilder: (context, index) =>
+                    _OnboardingPageView(page: _pages[index]),
+              ),
             ),
-          ),
-
-          // CTA Button
-          Positioned(
-            bottom: 40,
-            left: 32,
-            right: 32,
-            child: Row(
-              children: [
-                if (_currentPage > 0)
-                  Expanded(
-                    flex: 1,
-                    child: TextButton(
-                      onPressed: () => context.go('/login'),
-                      child: const Text(
-                        'Skip',
-                        style: TextStyle(
-                            color: Colors.white70, fontWeight: FontWeight.w600),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.pagePadding,
+                8,
+                AppDimensions.pagePadding,
+                20,
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(_pages.length, (index) {
+                      final selected = _currentPage == index;
+                      return AnimatedContainer(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        width: selected ? 20 : 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppColors.primary
+                              : AppColors.border,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      if (_currentPage > 0) ...[
+                        TextButton(
+                          onPressed: () => context.go('/login'),
+                          child: const Text('Skip'),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: PrimaryButton(
+                          text: _currentPage == _pages.length - 1
+                              ? 'Get Started'
+                              : 'Continue',
+                          icon: Icons.arrow_forward_rounded,
+                          onPressed: _nextPage,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                Expanded(
-                  flex: 2,
-                  child: ElevatedButton(
-                    onPressed: _nextPage,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppColors.primary,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
-                      elevation: 0,
-                    ),
-                    child: Text(
-                      _currentPage == _pages.length - 1
-                          ? 'Get Started'
-                          : 'Next',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 16),
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
 class _OnboardingPage {
-  final List<Color> gradient;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String tag;
-
   const _OnboardingPage({
-    required this.gradient,
+    required this.accent,
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.tag,
   });
+
+  final Color accent;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String tag;
 }
 
 class _OnboardingPageView extends StatelessWidget {
-  final _OnboardingPage page;
-
   const _OnboardingPageView({required this.page});
+
+  final _OnboardingPage page;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: page.gradient,
-        ),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Tag pill
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(20),
-                  border:
-                      Border.all(color: Colors.white.withValues(alpha: 0.3)),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(AppDimensions.pagePadding),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: constraints.maxHeight - AppDimensions.pagePadding * 2,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Image.asset(
+                  'assets/richtrieve_logo.png',
+                  width: 84,
+                  height: 84,
+                  semanticLabel: 'RICHtrieve logo',
                 ),
-                child: Text(
-                  page.tag,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                    letterSpacing: 0.5,
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: page.accent.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    page.tag,
+                    style: TextStyle(
+                      color: page.accent,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 40),
-
-              // Icon blob
-              Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.25), width: 2),
+                const SizedBox(height: 28),
+                Container(
+                  width: 104,
+                  height: 104,
+                  decoration: BoxDecoration(
+                    color: page.accent.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                  child: Icon(page.icon, size: 48, color: page.accent),
                 ),
-                child: Icon(page.icon, size: 72, color: Colors.white),
-              ),
-              const SizedBox(height: 48),
-
-              Text(
-                page.title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                  height: 1.1,
-                  letterSpacing: -0.5,
+                const SizedBox(height: 28),
+                Text(
+                  page.title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.deepNavy,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                    letterSpacing: -0.5,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                page.subtitle,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  color: Colors.white,
-                  height: 1.6,
-                  fontWeight: FontWeight.w400,
+                const SizedBox(height: 12),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Text(
+                    page.subtitle,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 15,
+                      height: 1.5,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

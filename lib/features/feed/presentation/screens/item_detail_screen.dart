@@ -49,13 +49,26 @@ class ItemDetailScreen extends ConsumerWidget {
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              Center(
-                                child: Icon(
-                                  Icons.image_outlined,
-                                  size: 72,
-                                  color: Colors.grey[400],
+                              if (item.imageUrl case final imageUrl?)
+                                Image.network(
+                                  imageUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Center(
+                                    child: Icon(
+                                      Icons.image_outlined,
+                                      size: 72,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                )
+                              else
+                                const Center(
+                                  child: Icon(
+                                    Icons.image_outlined,
+                                    size: 72,
+                                    color: AppColors.textMuted,
+                                  ),
                                 ),
-                              ),
                               Positioned(
                                 bottom: 16,
                                 right: 16,

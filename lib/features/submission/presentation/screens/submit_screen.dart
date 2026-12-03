@@ -1,7 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+
 import '../../../../core/constants/app_colors.dart';
+import '../../../map/data/map_location.dart';
 import '../state/submission_provider.dart';
 
 class SubmitScreen extends StatelessWidget {
@@ -36,14 +41,21 @@ class _SubmissionWizardScreenState
   final PageController _pageController = PageController();
   int _currentStep = 0;
   final int _totalSteps = 3;
+  static const int _maxPhotoBytes = 10 * 1024 * 1024;
+  static const _supportedPhotoExtensions = {'jpg', 'jpeg', 'png'};
 
   // Form Data
-  bool _imageSelected = false;
+  final ImagePicker _imagePicker = ImagePicker();
+  String? _imagePath;
+  Uint8List? _imageBytes;
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descController = TextEditingController();
-  final TextEditingController _locationController =
-      TextEditingController(text: 'Richwell Colleges, Inc. (Campus Landmark)');
-  Offset _pinnedMapPosition = const Offset(0.5, 0.55);
+  final TextEditingController _locationController = TextEditingController(
+    text: 'Richwell Colleges, Inc. (Campus Landmark)',
+  );
+  Offset _pinnedMapPosition = const Offset(0.5, 0.5);
+  double _pinnedLatitude = CampusLocation.pinLatitude;
+  double _pinnedLongitude = CampusLocation.pinLongitude;
   String _selectedCategory = 'Electronics';
   final List<String> _categories = [
     'Electronics',
@@ -51,7 +63,7 @@ class _SubmissionWizardScreenState
     'Keys',
     'Wallet',
     'Bags',
-    'Other'
+    'Other',
   ];
 
   Color get _themeColor => _isLostItem ? lostRed : foundGreen;
@@ -86,10 +98,84 @@ class _SubmissionWizardScreenState
     }
   }
 
+  Future<void> _openImagePicker() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from library'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+    await _pickImage(source);
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    HapticFeedback.selectionClick();
+    try {
+      final image = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 85,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
+      if (image == null || !mounted) return;
+
+      final extension = image.name.split('.').last.toLowerCase();
+      if (!_supportedPhotoExtensions.contains(extension)) {
+        _showImagePickerError('Choose a JPG or PNG image.');
+        return;
+      }
+
+      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+      if (bytes.lengthInBytes > _maxPhotoBytes) {
+        _showImagePickerError('The selected photo must be 10 MB or smaller.');
+        return;
+      }
+      setState(() {
+        _imagePath = image.path;
+        _imageBytes = bytes;
+      });
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      _showImagePickerError(error.message ?? error.code);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      _showImagePickerError(error.toString());
+    }
+  }
+
+  void _showImagePickerError(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Could not select photo: $message'),
+          backgroundColor: AppColors.lost,
+        ),
+      );
+  }
+
   Future<void> _submitReport() async {
+    if (ref.read(submissionProvider).isSubmitting) return;
     HapticFeedback.mediumImpact();
 
-    await ref.read(submissionProvider.notifier).submitReport(
+    await ref
+        .read(submissionProvider.notifier)
+        .submitReport(
           title: _titleController.text.isNotEmpty
               ? _titleController.text
               : 'Unlabeled Item',
@@ -97,19 +183,30 @@ class _SubmissionWizardScreenState
           category: _selectedCategory,
           isLost: _isLostItem,
           location: _locationController.text,
-          imagePath: _imageSelected
-              ? 'assets/images/richwell_colleges_satellite.jpg'
-              : null,
+          imagePath: _imagePath,
         );
 
     if (mounted) {
-      HapticFeedback.lightImpact();
+      final submissionState = ref.read(submissionProvider);
+      if (submissionState.error != null || !submissionState.isSuccess) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                submissionState.error ?? 'The report could not be submitted.',
+              ),
+              backgroundColor: AppColors.lost,
+            ),
+          );
+        return;
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_isLostItem
-              ? 'Lost report submitted successfully! Nearby alerts sent.'
-              : 'Found report submitted! Thank you for helping the campus.'),
-          backgroundColor: AppColors.found,
+        const SnackBar(
+          content: Text(
+            'Demo flow finished. Reports are not saved and nearby alerts are not sent in this build.',
+          ),
         ),
       );
       Navigator.pop(context);
@@ -133,40 +230,45 @@ class _SubmissionWizardScreenState
         backgroundColor: offWhite,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.close),
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back_ios_new_rounded),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Row(
-          children: [
-            Text(
-              _isLostItem ? 'Report Lost Item' : 'Report Found Item',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-            const Spacer(),
-            // Mode switcher toggle
+        title: Text(
+          _isLostItem ? 'Report Lost Item' : 'Report Found Item',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
+        actions: [
+          if (MediaQuery.sizeOf(context).width < 380)
+            IconButton(
+              tooltip: _isLostItem ? 'Switch to Found' : 'Switch to Lost',
+              icon: const Icon(Icons.swap_horiz_rounded),
+              onPressed: _toggleReportType,
+            )
+          else
             TextButton.icon(
               style: TextButton.styleFrom(
-                foregroundColor: _themeColor,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                foregroundColor: AppColors.primary,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
               ),
-              icon: Icon(
-                _isLostItem ? Icons.swap_horiz : Icons.swap_horiz,
-                size: 18,
-              ),
-              label: Text(_isLostItem ? 'Switch to Found' : 'Switch to Lost',
-                  style: const TextStyle(fontSize: 12)),
-              onPressed: () {
-                setState(() => _isLostItem = !_isLostItem);
-              },
+              icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+              label: Text(_isLostItem ? 'Switch to Found' : 'Switch to Lost'),
+              onPressed: _toggleReportType,
             ),
-          ],
-        ),
+        ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(4.0),
-          child: LinearProgressIndicator(
-            value: (_currentStep + 1) / _totalSteps,
-            backgroundColor: Colors.grey.shade200,
-            valueColor: AlwaysStoppedAnimation<Color>(_themeColor),
+          preferredSize: const Size.fromHeight(3),
+          child: SizedBox(
+            height: 3,
+            child: LinearProgressIndicator(
+              value: (_currentStep + 1) / _totalSteps,
+              backgroundColor: AppColors.primaryLight,
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                AppColors.primary,
+              ),
+            ),
           ),
         ),
       ),
@@ -176,8 +278,7 @@ class _SubmissionWizardScreenState
             Expanded(
               child: PageView(
                 controller: _pageController,
-                physics:
-                    const NeverScrollableScrollPhysics(), // Disable swipe to force button use
+                physics: const NeverScrollableScrollPhysics(), // Disable swipe to force button use
                 children: [
                   _buildStep1Photo(),
                   _buildStep2Details(),
@@ -194,130 +295,148 @@ class _SubmissionWizardScreenState
 
   // --- WIZARD STEPS ---
 
+  void _toggleReportType() {
+    setState(() => _isLostItem = !_isLostItem);
+  }
+
   Widget _buildStep1Photo() {
-    return Padding(
-      padding: const EdgeInsets.all(24.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Add a Photo',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final horizontalPadding = constraints.maxWidth < 380 ? 16.0 : 28.0;
+        final panelHeight = (constraints.maxHeight - 278)
+            .clamp(220.0, 368.0)
+            .toDouble();
+
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            20,
+            horizontalPadding,
+            16,
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'A clear photo is the fastest way to identify the item on campus.',
-            style: TextStyle(color: Colors.grey, fontSize: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildPhotoHeading(),
+              const SizedBox(height: 18),
+              SizedBox(height: panelHeight, child: _buildPhotoDropZone()),
+              const SizedBox(height: 16),
+              _buildPhotoTip(),
+            ],
           ),
-          const SizedBox(height: 32),
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(() => _imageSelected = !_imageSelected);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOut,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: _imageSelected
-                      ? Colors.grey.shade100
-                      : Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: _imageSelected
-                        ? _themeColor
-                        : Colors.grey.shade300,
-                    width: 2,
-                  ),
-                  boxShadow: _imageSelected
-                      ? [
-                          BoxShadow(
-                            color: _themeColor.withValues(alpha: 0.15),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          )
-                        ]
-                      : [],
+        );
+      },
+    );
+  }
+
+  Widget _buildPhotoHeading() {
+    return Row(
+      children: [
+        Container(
+          width: 58,
+          height: 58,
+          decoration: BoxDecoration(
+            color: AppColors.primaryLight,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: const Icon(
+            Icons.camera_alt_rounded,
+            size: 30,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(width: 14),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Add a Photo',
+                style: TextStyle(
+                  color: AppColors.deepNavy,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
                 ),
-                child: _imageSelected
-                    ? _buildPhotoPreview()
-                    : _buildPhotoPlaceholder(),
               ),
-            ),
+              SizedBox(height: 3),
+              Text(
+                'A clear photo is the fastest way to identify the item on campus.',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 14,
+                  height: 1.3,
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPhotoDropZone() {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        onTap: _openImagePicker,
+        borderRadius: BorderRadius.circular(22),
+        child: CustomPaint(
+          foregroundPainter: _DashedRoundedBorderPainter(
+            color: AppColors.primary.withValues(alpha: 0.6),
+          ),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: AppColors.primaryLight.withValues(alpha: 0.48),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: _imageBytes == null
+                ? _buildPhotoPlaceholder()
+                : _buildPhotoPreview(),
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildPhotoPreview() {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Show the campus satellite image as a "selected photo" mock
-          Image.asset(
-            'assets/images/richwell_colleges_satellite.jpg',
-            fit: BoxFit.cover,
-          ),
-          // Dark overlay at bottom
+          Image.memory(_imageBytes!, fit: BoxFit.cover),
           Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
+            left: 12,
+            right: 12,
+            bottom: 12,
             child: Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: 0.65),
-                    Colors.transparent,
-                  ],
-                ),
+                color: AppColors.deepNavy.withValues(alpha: 0.88),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: _themeColor,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.check_circle,
-                            color: Colors.white, size: 14),
-                        SizedBox(width: 6),
-                        Text(
-                          'Photo Selected',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: Colors.white,
+                    size: 18,
                   ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Text(
-                      'Tap to change',
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Photo selected · Tap to change',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500),
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -330,70 +449,201 @@ class _SubmissionWizardScreenState
   }
 
   Widget _buildPhotoPlaceholder() {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          width: 80,
-          height: 80,
-          decoration: BoxDecoration(
-            color: Colors.grey.shade100,
-            shape: BoxShape.circle,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < 280;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0.0, constraints.maxHeight - 20).toDouble(),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _photoIllustration(compact ? 76 : 112),
+                SizedBox(height: compact ? 8 : 14),
+                Text(
+                  'Tap to take or upload a photo',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.deepNavy,
+                    fontSize: compact ? 16 : 21,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Supported formats: JPG, PNG  •  Max size: 10 MB',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
+                SizedBox(height: compact ? 10 : 18),
+                Row(
+                  children: [
+                    _buildMediaOption(
+                      Icons.camera_alt_rounded,
+                      'Camera',
+                      ImageSource.camera,
+                      isPrimary: true,
+                    ),
+                    const SizedBox(width: 12),
+                    _buildMediaOption(
+                      Icons.photo_library_rounded,
+                      'Gallery',
+                      ImageSource.gallery,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          child: Icon(
-            Icons.add_a_photo_outlined,
-            size: 36,
-            color: Colors.grey.shade400,
-          ),
-        ),
-        const SizedBox(height: 20),
-        const Text(
-          'Tap to take or upload a photo',
-          style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
-              color: Colors.black87),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Rapid submission in under 30 seconds',
-          style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
-        ),
-        const SizedBox(height: 24),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _buildMediaOption(
-                Icons.photo_camera_outlined, 'Camera'),
-            const SizedBox(width: 24),
-            _buildMediaOption(Icons.photo_library_outlined, 'Gallery'),
-          ],
-        ),
-      ],
+        );
+      },
     );
   }
 
-  Widget _buildMediaOption(IconData icon, String label) {
-    return Column(
-      children: [
-        Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: _themeColor.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-                color: _themeColor.withValues(alpha: 0.2)),
+  Widget _photoIllustration(double size) {
+    return SizedBox(
+      width: size * 1.55,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            width: size * 1.55,
+            height: size * 0.68,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(size),
+            ),
           ),
-          child: Icon(icon, color: _themeColor, size: 24),
-        ),
-        const SizedBox(height: 6),
-        Text(label,
-            style: TextStyle(
-                fontSize: 12,
-                color: _themeColor,
-                fontWeight: FontWeight.w600)),
-      ],
+          Positioned(
+            right: size * 0.03,
+            top: size * 0.12,
+            child: Transform.rotate(
+              angle: 0.16,
+              child: Container(
+                width: size * 0.55,
+                height: size * 0.65,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.primaryLight, width: 3),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x1A171D3C),
+                      blurRadius: 10,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.image_rounded,
+                  color: AppColors.primary,
+                  size: 34,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: size * 0.06,
+            bottom: size * 0.04,
+            child: Transform.rotate(
+              angle: -0.12,
+              child: Container(
+                width: size * 0.86,
+                height: size * 0.62,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x332D247B),
+                      blurRadius: 12,
+                      offset: Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  Icons.camera_alt_rounded,
+                  color: Colors.white,
+                  size: size * 0.46,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMediaOption(
+    IconData icon,
+    String label,
+    ImageSource source, {
+    bool isPrimary = false,
+  }) {
+    return Expanded(
+      child: isPrimary
+          ? ElevatedButton.icon(
+              onPressed: () => _pickImage(source),
+              icon: Icon(icon, size: 20),
+              label: Text(label),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(0, 52),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            )
+          : OutlinedButton.icon(
+              onPressed: () => _pickImage(source),
+              icon: Icon(icon, size: 20),
+              label: Text(label),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                minimumSize: const Size(0, 52),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                side: const BorderSide(color: AppColors.primary),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _buildPhotoTip() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_rounded, color: AppColors.primary, size: 22),
+          SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Tip: Make sure the photo is clear and shows the item clearly.',
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -466,11 +716,14 @@ class _SubmissionWizardScreenState
   }
 
   void _updatePinnedLocation(Offset localPosition, Size size) {
-    final x = (localPosition.dx / size.width).clamp(0.0, 1.0);
-    final y = (localPosition.dy / size.height).clamp(0.0, 1.0);
-    setState(() {
-      _pinnedMapPosition = Offset(x, y);
-    });
+    final x = (localPosition.dx / size.width).clamp(0.0, 1.0).toDouble();
+    final y = (localPosition.dy / size.height).clamp(0.0, 1.0).toDouble();
+    final latitude =
+        CampusLocation.campusImageNorth -
+        y * (CampusLocation.campusImageNorth - CampusLocation.campusImageSouth);
+    final longitude =
+        CampusLocation.campusImageWest +
+        x * (CampusLocation.campusImageEast - CampusLocation.campusImageWest);
 
     String label;
     if (x < 0.35 && y < 0.38) {
@@ -485,11 +738,18 @@ class _SubmissionWizardScreenState
       label = 'Richwell Colleges - Central Courtyard';
     }
 
-    _locationController.text = label;
+    setState(() {
+      _pinnedMapPosition = Offset(x, y);
+      _pinnedLatitude = latitude;
+      _pinnedLongitude = longitude;
+      _locationController.text =
+          '$label (${latitude.toStringAsFixed(6)}, '
+          '${longitude.toStringAsFixed(6)})';
+    });
   }
 
   Widget _buildStep3Location() {
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -500,44 +760,46 @@ class _SubmissionWizardScreenState
           ),
           const SizedBox(height: 8),
           const Text(
-            'Tap the campus map to place a pin at the exact area.',
+            'Tap the campus image to place a pin. Coordinates are approximate.',
             style: TextStyle(color: Colors.grey, fontSize: 16),
           ),
           const SizedBox(height: 24),
           ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              height: 220,
-              width: double.infinity,
+            child: AspectRatio(
+              aspectRatio: CampusLocation.campusImageAspectRatio,
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   return GestureDetector(
                     onTapDown: (details) {
                       HapticFeedback.selectionClick();
                       _updatePinnedLocation(
-                          details.localPosition, constraints.biggest);
+                        details.localPosition,
+                        constraints.biggest,
+                      );
                     },
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
                         Image.asset(
-                          'assets/images/richwell_colleges_satellite.jpg',
-                          fit: BoxFit.cover,
+                          'assets/images/campus-map.jpg',
+                          fit: BoxFit.fill,
                         ),
-                        Container(
-                          color: Colors.black.withValues(alpha: 0.2),
-                        ),
+                        Container(color: Colors.black.withValues(alpha: 0.08)),
                         Positioned(
                           left:
                               _pinnedMapPosition.dx * constraints.maxWidth - 14,
-                          top: _pinnedMapPosition.dy * constraints.maxHeight -
+                          top:
+                              _pinnedMapPosition.dy * constraints.maxHeight -
                               34,
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 4),
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(10),
@@ -566,16 +828,49 @@ class _SubmissionWizardScreenState
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.primaryLight,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.location_on_outlined,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${_pinnedLatitude.toStringAsFixed(6)}° N, '
+                    '${_pinnedLongitude.toStringAsFixed(6)}° E',
+                    style: const TextStyle(
+                      color: AppColors.deepNavy,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 16),
           ElevatedButton.icon(
             onPressed: () {
               HapticFeedback.selectionClick();
-              setState(() => _pinnedMapPosition = const Offset(0.5, 0.55));
-              _locationController.text =
-                  'Richwell Colleges - Central Courtyard';
+              setState(() {
+                _pinnedMapPosition = const Offset(0.5, 0.5);
+                _pinnedLatitude = CampusLocation.pinLatitude;
+                _pinnedLongitude = CampusLocation.pinLongitude;
+                _locationController.text =
+                    'Richwell Colleges, Inc. (Campus Landmark)';
+              });
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                    content: Text('Pinned to Richwell Colleges Campus')),
+                  content: Text('Pinned to Richwell Colleges Campus'),
+                ),
               );
             },
             style: ElevatedButton.styleFrom(
@@ -583,10 +878,11 @@ class _SubmissionWizardScreenState
               foregroundColor: Colors.black87,
               minimumSize: const Size(double.infinity, 50),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             icon: const Icon(Icons.my_location, color: primaryIndigo),
-            label: const Text('Use Current Location'),
+            label: const Text('Use Campus Location'),
           ),
           const SizedBox(height: 12),
           TextFormField(
@@ -613,50 +909,103 @@ class _SubmissionWizardScreenState
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -5),
-          ),
-        ],
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          TextButton(
-            onPressed: _prevStep,
-            child: Text(
-              _currentStep == 0 ? 'Cancel' : 'Back',
-              style: const TextStyle(color: Colors.grey, fontSize: 16),
+          OutlinedButton(
+            onPressed: isSubmitting ? null : _prevStep,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              minimumSize: const Size(112, 48),
+              side: const BorderSide(color: AppColors.primary),
+              shape: const StadiumBorder(),
             ),
+            child: Text(_currentStep == 0 ? 'Cancel' : 'Back'),
           ),
-          ElevatedButton(
-            onPressed: isSubmitting ? null : _nextStep,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _themeColor,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
+          Flexible(
+            child: ElevatedButton(
+              onPressed: isSubmitting ? null : _nextStep,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(156, 52),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              child: isSubmitting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _currentStep == _totalSteps - 1
+                                ? 'Submit Report'
+                                : 'Next',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.arrow_forward_rounded, size: 20),
+                      ],
+                    ),
             ),
-            child: isSubmitting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
-                  )
-                : Text(
-                    _currentStep == _totalSteps - 1 ? 'Submit Report' : 'Next',
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
           ),
         ],
       ),
     );
+  }
+}
+
+class _DashedRoundedBorderPainter extends CustomPainter {
+  const _DashedRoundedBorderPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const strokeWidth = 1.5;
+    final border = RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(strokeWidth / 2),
+      const Radius.circular(22),
+    );
+    final path = Path()..addRRect(border);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = math.min(distance + 8, metric.length).toDouble();
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance = end + 6;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRoundedBorderPainter oldDelegate) {
+    return color != oldDelegate.color;
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'app_colors.dart';
 
 class AppTextStyles {
@@ -6,18 +7,21 @@ class AppTextStyles {
 
   static const TextStyle heading1 = TextStyle(
     fontSize: 28,
-    fontWeight: FontWeight.bold,
+    height: 1.15,
+    fontWeight: FontWeight.w700,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle heading2 = TextStyle(
     fontSize: 22,
+    height: 1.2,
     fontWeight: FontWeight.w700,
     color: AppColors.textPrimary,
   );
 
   static const TextStyle heading3 = TextStyle(
     fontSize: 18,
+    height: 1.25,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
   );
@@ -33,6 +37,7 @@ class AppTextStyles {
     fontSize: 14,
     fontWeight: FontWeight.normal,
     color: AppColors.textSecondary,
+    height: 1.4,
   );
 
   static const TextStyle caption = TextStyle(
@@ -43,7 +48,7 @@ class AppTextStyles {
 
   static const TextStyle button = TextStyle(
     fontSize: 16,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w700,
     color: Colors.white,
   );
 }

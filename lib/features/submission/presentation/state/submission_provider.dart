@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../data/repositories/upload_repository.dart';
 
 final uploadRepositoryProvider = Provider<UploadRepository>((ref) {
@@ -42,7 +43,7 @@ class SubmissionNotifier extends StateNotifier<SubmissionState> {
     required String location,
     String? imagePath,
   }) async {
-    state = state.copyWith(isSubmitting: true, error: null);
+    state = const SubmissionState(isSubmitting: true);
     try {
       if (imagePath != null) {
         await _uploadRepository.uploadImage(imagePath);
@@ -59,6 +60,7 @@ class SubmissionNotifier extends StateNotifier<SubmissionState> {
   }
 }
 
-final submissionProvider = StateNotifierProvider<SubmissionNotifier, SubmissionState>((ref) {
-  return SubmissionNotifier(ref.watch(uploadRepositoryProvider));
-});
+final submissionProvider =
+    StateNotifierProvider<SubmissionNotifier, SubmissionState>((ref) {
+      return SubmissionNotifier(ref.watch(uploadRepositoryProvider));
+    });

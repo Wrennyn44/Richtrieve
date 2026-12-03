@@ -164,7 +164,7 @@ class _LeafletMapViewState extends State<LeafletMapView> {
                   CircularProgressIndicator(color: Color(0xFF8B5CF6)),
                   SizedBox(height: 14),
                   Text(
-                    'Loading satellite map…',
+                    'Loading campus map…',
                     style: TextStyle(color: Colors.white70),
                   ),
                 ],

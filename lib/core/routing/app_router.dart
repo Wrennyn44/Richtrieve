@@ -22,11 +22,17 @@ CustomTransitionPage<T> _slideTransition<T>({
   required GoRouterState state,
   required Widget child,
 }) {
+  final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+  final duration = reduceMotion
+      ? Duration.zero
+      : const Duration(milliseconds: 220);
   return CustomTransitionPage<T>(
     key: state.pageKey,
     child: child,
+    transitionDuration: duration,
+    reverseTransitionDuration: duration,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      const begin = Offset(1.0, 0.0);
+      const begin = Offset(0.035, 0.0);
       const end = Offset.zero;
       const curve = Curves.easeOutCubic;
       final tween = Tween(
@@ -34,7 +40,10 @@ CustomTransitionPage<T> _slideTransition<T>({
         end: end,
       ).chain(CurveTween(curve: curve));
       final offsetAnimation = animation.drive(tween);
-      return SlideTransition(position: offsetAnimation, child: child);
+      return FadeTransition(
+        opacity: animation.drive(CurveTween(curve: curve)),
+        child: SlideTransition(position: offsetAnimation, child: child),
+      );
     },
   );
 }
@@ -45,12 +54,18 @@ CustomTransitionPage<T> _fadeTransition<T>({
   required GoRouterState state,
   required Widget child,
 }) {
+  final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+  final duration = reduceMotion
+      ? Duration.zero
+      : const Duration(milliseconds: 180);
   return CustomTransitionPage<T>(
     key: state.pageKey,
     child: child,
+    transitionDuration: duration,
+    reverseTransitionDuration: duration,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       return FadeTransition(
-        opacity: CurveTween(curve: Curves.easeIn).animate(animation),
+        opacity: CurveTween(curve: Curves.easeOutCubic).animate(animation),
         child: child,
       );
     },

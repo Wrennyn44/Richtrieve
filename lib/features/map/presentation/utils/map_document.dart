@@ -39,10 +39,23 @@ String encodeMapReports(List<ItemModel> items) {
       .replaceAll('\u2029', r'\u2029');
 }
 
+Future<String>? _campusImageDataUrl;
+
+Future<String> _loadCampusImageDataUrl() {
+  return _campusImageDataUrl ??= rootBundle
+      .load('assets/images/campus-map.jpg')
+      .then(
+        (image) =>
+            'data:image/jpeg;base64,${base64Encode(image.buffer.asUint8List(image.offsetInBytes, image.lengthInBytes))}',
+      );
+}
+
 Future<String> buildLeafletDocument(List<ItemModel> items) async {
   final template = await rootBundle.loadString('assets/map/map.html');
+  final campusImageDataUrl = await _loadCampusImageDataUrl();
   return template
       .replaceFirst('__REPORTS_JSON__', encodeMapReports(items))
+      .replaceFirst('__CAMPUS_IMAGE_DATA__', campusImageDataUrl)
       .replaceAll('__CAMPUS_NAME__', CampusLocation.name)
       .replaceAll('__CAMPUS_PLUS_CODE__', CampusLocation.plusCode)
       .replaceAll('__CAMPUS_ADDRESS__', CampusLocation.address)
@@ -59,6 +72,22 @@ Future<String> buildLeafletDocument(List<ItemModel> items) async {
       .replaceAll(
         '__CAMPUS_ELEVATION__',
         CampusLocation.elevationMeters.toString(),
+      )
+      .replaceAll(
+        '__CAMPUS_IMAGE_NORTH__',
+        CampusLocation.campusImageNorth.toString(),
+      )
+      .replaceAll(
+        '__CAMPUS_IMAGE_SOUTH__',
+        CampusLocation.campusImageSouth.toString(),
+      )
+      .replaceAll(
+        '__CAMPUS_IMAGE_WEST__',
+        CampusLocation.campusImageWest.toString(),
+      )
+      .replaceAll(
+        '__CAMPUS_IMAGE_EAST__',
+        CampusLocation.campusImageEast.toString(),
       )
       .replaceAll('__INITIAL_ZOOM__', CampusLocation.initialZoom.toString());
 }

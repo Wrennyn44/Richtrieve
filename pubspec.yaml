@@ -33,6 +33,8 @@ flutter:
 
   assets:
     - assets/richtrieve_logo.png
+    - assets/images/richwell_colleges_satellite.jpg
+    - assets/images/campus-map.jpg
     - assets/map/map.html
 
   module:

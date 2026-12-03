@@ -12,8 +12,8 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Privacy First'), findsOneWidget);
     expect(find.text('Safe & Private'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
   });
 
   testWidgets('feed is empty when there are no reports', (tester) async {

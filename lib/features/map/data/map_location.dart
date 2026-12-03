@@ -9,4 +9,9 @@ abstract final class CampusLocation {
   static const pinLongitude = 120.89548;
   static const elevationMeters = 11;
   static const initialZoom = 18.5;
+  static const campusImageNorth = 14.90752;
+  static const campusImageSouth = 14.90452;
+  static const campusImageWest = 120.89383;
+  static const campusImageEast = 120.89713;
+  static const campusImageAspectRatio = 1296 / 1213;
 }

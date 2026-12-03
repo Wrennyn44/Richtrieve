@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../data/repositories/auth_repository.dart';
 import '../../../../shared/models/user_model.dart';
 
@@ -11,19 +12,11 @@ class AuthState {
   final UserModel? user;
   final String? error;
 
-  const AuthState({
-    this.isLoading = false,
-    this.user,
-    this.error,
-  });
+  const AuthState({this.isLoading = false, this.user, this.error});
 
   bool get isAuthenticated => user != null;
 
-  AuthState copyWith({
-    bool? isLoading,
-    UserModel? user,
-    String? error,
-  }) {
+  AuthState copyWith({bool? isLoading, UserModel? user, String? error}) {
     return AuthState(
       isLoading: isLoading ?? this.isLoading,
       user: user ?? this.user,
@@ -37,10 +30,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   AuthNotifier(this._repository) : super(const AuthState());
 
-  Future<void> login(String email, String password) async {
+  Future<void> login(String identifier, String password) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final response = await _repository.login(email: email, password: password);
+      final response = await _repository.login(
+        identifier: identifier,
+        password: password,
+      );
       state = state.copyWith(isLoading: false, user: response.user);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());

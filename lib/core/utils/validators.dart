@@ -12,6 +12,16 @@ class Validators {
     return null;
   }
 
+  static String? validateEmailOrUsername(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Email or username is required';
+    }
+    if (value.contains('@')) {
+      return validateEmail(value);
+    }
+    return null;
+  }
+
   static String? validatePassword(String? value) {
     if (value == null || value.isEmpty) {
       return 'Password is required';
@@ -22,7 +32,10 @@ class Validators {
     return null;
   }
 
-  static String? validateNotEmpty(String? value, [String fieldName = 'This field']) {
+  static String? validateNotEmpty(
+    String? value, [
+    String fieldName = 'This field',
+  ]) {
     if (value == null || value.trim().isEmpty) {
       return '$fieldName is required';
     }
