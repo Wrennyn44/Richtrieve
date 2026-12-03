@@ -1,58 +1,66 @@
+
+# macOS
 .DS_Store
-.dart_tool/
-
-.pub/
-
-.idea/
-.vagrant/
-.sconsign.dblite
-.svn/
-
-migrate_working_dir/
-
-*.swp
-profile
-
 DerivedData/
-
-.generated/
-
+xcuserdata/
 *.pbxuser
 *.mode1v3
 *.mode2v3
 *.perspectivev3
-
 !default.pbxuser
 !default.mode1v3
 !default.mode2v3
 !default.perspectivev3
-
-xcuserdata
-
 *.moved-aside
-
-*.pyc
-*sync/
 Icon?
 .tags*
 
-build/
-.android/
-.ios/
+# Dart / Flutter
+.dart_tool/
+.pub/
+.flutter-plugins
 .flutter-plugins-dependencies
+build/
+.generated/
+migrate_working_dir/
 
-# Keep the host permission declarations required by the Flutter module.
+# Android generated files
+.android/.gradle/
+.android/local.properties
+.android/**/build/
+
+# Keep Android host permission declarations
 !.android/
 !.android/app/
 !.android/app/src/
 !.android/app/src/main/
 !.android/app/src/main/AndroidManifest.xml
+
+# iOS generated files
+.ios/Flutter/ephemeral/
+.ios/Flutter/Generated.xcconfig
+.ios/Flutter/flutter_export_environment.sh
+
+# Keep iOS host permission declarations
 !.ios/
 !.ios/Runner/
 !.ios/Runner/Info.plist
 
-# Symbolication related
+# IDE
+.idea/
+*.iml
+
+# Other tools
+.vagrant/
+.sconsign.dblite
+.svn/
+*.swp
+profile
+*.pyc
+*sync/
+
+# Symbolication
 app.*.symbols
 
-# Obfuscation related
+# Obfuscation
 app.*.map.json
