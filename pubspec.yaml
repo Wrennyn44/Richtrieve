@@ -36,8 +36,3 @@ flutter:
     - assets/images/richwell_colleges_satellite.jpg
     - assets/images/campus-map.jpg
     - assets/map/map.html
-
-  module:
-    androidX: true
-    androidPackage: com.example.my_app
-    iosBundleIdentifier: com.example.myApp
