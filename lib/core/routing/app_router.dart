@@ -6,6 +6,7 @@ import '../../app_shell.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/onboarding_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
+import '../../features/auth/presentation/screens/verify_email_screen.dart';
 import '../../features/feed/presentation/screens/item_detail_screen.dart';
 import '../../features/feed/presentation/screens/pending_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
@@ -185,6 +186,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: const RegisterScreen(),
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/verify-email',
+        name: 'verify-email',
+        pageBuilder: (context, state) => _slideTransition(
+          context: context,
+          state: state,
+          child: VerifyEmailScreen(
+            initialEmail: state.uri.queryParameters['email'] ?? '',
+          ),
         ),
       ),
     ],

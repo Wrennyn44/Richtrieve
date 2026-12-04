@@ -16,4 +16,6 @@ bool launchOAuthUrl(String authUrl) => false;
 
 String? readOAuthCodeFromUrl() => null;
 
+String? readOAuthErrorFromUrl() => null;
+
 void clearOAuthParamsFromUrl() {}

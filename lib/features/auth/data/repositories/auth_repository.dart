@@ -52,6 +52,13 @@ abstract class AuthRepository {
     required String password,
   });
 
+  Future<AuthResponse> verifyEmail({
+    required String email,
+    required String code,
+  });
+
+  Future<void> resendVerificationCode({required String email});
+
   Future<String> getGoogleAuthUrl({
     required String redirectUri,
     required String codeChallenge,
@@ -124,6 +131,40 @@ class InsForgeAuthRepository implements AuthRepository {
       return RegistrationResult(
         session: auth,
         requireEmailVerification: requireVerification,
+      );
+    } on DioException catch (e) {
+      throw _unwrapException(e);
+    }
+  }
+
+  @override
+  Future<AuthResponse> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    try {
+      final response = await _client.post<Map<String, dynamic>>(
+        ApiConstants.verifyEmail,
+        queryParameters: {'client_type': _clientType},
+        data: {
+          'email': email,
+          'otp': code,
+        },
+      );
+      final auth = _parseAuthResponse(response.data ?? const {});
+      _client.setAccessToken(auth.token);
+      return auth;
+    } on DioException catch (e) {
+      throw _unwrapException(e);
+    }
+  }
+
+  @override
+  Future<void> resendVerificationCode({required String email}) async {
+    try {
+      await _client.post<Map<String, dynamic>>(
+        ApiConstants.sendVerification,
+        data: {'email': email},
       );
     } on DioException catch (e) {
       throw _unwrapException(e);
@@ -252,6 +293,27 @@ class FakeAuthRepository implements AuthRepository {
         user: UserModel(id: 'user_2', name: name, email: email),
       ),
     );
+  }
+
+  @override
+  Future<AuthResponse> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    return AuthResponse(
+      token: 'fake_verified_jwt_token',
+      user: UserModel(
+        id: 'user_verified',
+        name: email.split('@').first,
+        email: email,
+      ),
+    );
+  }
+
+  @override
+  Future<void> resendVerificationCode({required String email}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
   }
 
   @override

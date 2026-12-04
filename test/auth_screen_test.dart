@@ -5,6 +5,7 @@ import 'package:my_app/features/auth/data/models/auth_response.dart';
 import 'package:my_app/features/auth/data/repositories/auth_repository.dart';
 import 'package:my_app/features/auth/presentation/screens/login_screen.dart';
 import 'package:my_app/features/auth/presentation/screens/register_screen.dart';
+import 'package:my_app/features/auth/presentation/screens/verify_email_screen.dart';
 import 'package:my_app/features/auth/presentation/state/auth_provider.dart';
 
 void main() {
@@ -65,10 +66,56 @@ void main() {
     expect(repository.identifier, 'campus_user');
     expect(find.text('Please enter a valid email address'), findsNothing);
   });
+
+  testWidgets('verify email screen renders 6-box code input and submits code', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repository = _RecordingAuthRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authRepositoryProvider.overrideWithValue(repository)],
+        child: const MaterialApp(
+          home: VerifyEmailScreen(initialEmail: 'student@richwell.edu.ph'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Verify Your Email'), findsOneWidget);
+    expect(find.text('student@richwell.edu.ph'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(6));
+
+    const code = '123456';
+    for (var i = 0; i < 6; i++) {
+      await tester.enterText(find.byType(TextField).at(i), code[i]);
+    }
+    await tester.pumpAndSettle();
+
+    expect(repository.verifiedEmail, 'student@richwell.edu.ph');
+    expect(repository.verifiedCode, '123456');
+    expect(tester.takeException(), isNull);
+  });
 }
 
 class _RecordingAuthRepository extends FakeAuthRepository {
   String? identifier;
+  String? verifiedEmail;
+  String? verifiedCode;
+
+  @override
+  Future<AuthResponse> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    verifiedEmail = email;
+    verifiedCode = code;
+    throw StateError('Stop navigation in unit test');
+  }
 
   @override
   Future<AuthResponse> login({

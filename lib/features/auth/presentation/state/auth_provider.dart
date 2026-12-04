@@ -85,11 +85,41 @@ class AuthNotifier extends StateNotifier<AuthState> {
         state = state.copyWith(
           isLoading: false,
           infoMessage:
-              'Account created! Please check your email to verify before signing in.',
+              'Account created! Enter the 6-digit code sent to your email.',
         );
       }
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _formatError(e));
+    }
+  }
+
+  Future<bool> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    state = state.copyWith(isLoading: true, error: null, infoMessage: null);
+    try {
+      final response = await _repository.verifyEmail(email: email, code: code);
+      state = state.copyWith(isLoading: false, user: response.user);
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: _formatError(e));
+      return false;
+    }
+  }
+
+  Future<bool> resendVerificationCode({required String email}) async {
+    state = state.copyWith(isLoading: true, error: null, infoMessage: null);
+    try {
+      await _repository.resendVerificationCode(email: email);
+      state = state.copyWith(
+        isLoading: false,
+        infoMessage: 'Verification code sent to $email.',
+      );
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: _formatError(e));
+      return false;
     }
   }
 
@@ -115,6 +145,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<bool> handleOAuthCallbackIfPresent() async {
+    final oauthError = oauth_helper.readOAuthErrorFromUrl();
+    if (oauthError != null && oauthError.isNotEmpty) {
+      oauth_helper.takeCodeVerifier();
+      oauth_helper.clearOAuthParamsFromUrl();
+      state = state.copyWith(
+        isLoading: false,
+        error: 'Google Sign-In failed: $oauthError',
+      );
+      return false;
+    }
+
     final code = oauth_helper.readOAuthCodeFromUrl();
     if (code == null || code.isEmpty) return false;
 

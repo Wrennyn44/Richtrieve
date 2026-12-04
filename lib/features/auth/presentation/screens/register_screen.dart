@@ -65,10 +65,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (result.isAuthenticated) {
       context.go('/');
     } else if (result.infoMessage != null) {
+      final email = _emailController.text.trim();
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(result.infoMessage!)));
-      context.go('/login');
+      context.go('/verify-email?email=${Uri.encodeComponent(email)}');
     } else if (result.error != null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()

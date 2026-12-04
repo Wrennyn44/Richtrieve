@@ -23,6 +23,15 @@ bool launchOAuthUrl(String authUrl) {
 
 String? readOAuthCodeFromUrl() => Uri.base.queryParameters['insforge_code'];
 
+String? readOAuthErrorFromUrl() {
+  final params = Uri.base.queryParameters;
+  final description = params['error_description'];
+  if (description != null && description.isNotEmpty) return description;
+  final error = params['error'];
+  if (error != null && error.isNotEmpty) return error;
+  return null;
+}
+
 void clearOAuthParamsFromUrl() {
   web.window.history.replaceState(null, '', '/login');
 }

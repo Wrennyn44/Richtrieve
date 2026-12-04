@@ -13,6 +13,8 @@ class ApiConstants {
   static const String register = '/api/auth/users';
   static const String logout = '/api/auth/logout';
   static const String currentSession = '/api/auth/sessions/current';
+  static const String verifyEmail = '/api/auth/email/verify';
+  static const String sendVerification = '/api/auth/email/send-verification';
   static const String googleOAuth = '/api/auth/oauth/google';
   static const String oauthExchange = '/api/auth/oauth/exchange';
 

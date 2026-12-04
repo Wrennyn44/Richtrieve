@@ -83,7 +83,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (result.isAuthenticated) {
       context.go('/');
     } else if (result.error != null) {
-      _showError(result.error!);
+      final err = result.error!;
+      if (err.toLowerCase().contains('verify')) {
+        final identifier = _identifierController.text.trim();
+        final query = identifier.contains('@')
+            ? '?email=${Uri.encodeComponent(identifier)}'
+            : '';
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(err),
+              backgroundColor: AppColors.lost,
+              action: SnackBarAction(
+                label: 'Enter Code',
+                textColor: Colors.white,
+                onPressed: () => context.go('/verify-email$query'),
+              ),
+            ),
+          );
+      } else {
+        _showError(err);
+      }
     }
   }
 
