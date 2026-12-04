@@ -64,3 +64,18 @@ app.*.symbols
 
 # Obfuscation
 app.*.map.json
+
+# InsForge & AI agent skills
+.insforge
+.agent
+.agents
+.augment
+.claude
+.cline
+.github/copilot*
+.kilocode
+.qoder
+.qwen
+.roo
+.trae
+.windsurf

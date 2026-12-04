@@ -29,6 +29,39 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   static const _lavender = AppColors.primaryLight;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkOAuthCallback();
+    });
+  }
+
+  Future<void> _checkOAuthCallback() async {
+    final success =
+        await ref.read(authProvider.notifier).handleOAuthCallbackIfPresent();
+    if (!mounted) return;
+    if (success) {
+      context.go('/');
+      return;
+    }
+    final error = ref.read(authProvider).error;
+    if (error != null) {
+      _showError(error);
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: AppColors.lost,
+        ),
+      );
+  }
+
+  @override
   void dispose() {
     _identifierController.dispose();
     _passwordController.dispose();
@@ -50,14 +83,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (result.isAuthenticated) {
       context.go('/');
     } else if (result.error != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(result.error!),
-            backgroundColor: AppColors.lost,
-          ),
-        );
+      _showError(result.error!);
+    }
+  }
+
+  Future<void> _onGoogleSignIn() async {
+    if (ref.read(authProvider).isLoading) return;
+    await ref.read(authProvider.notifier).signInWithGoogle();
+    if (!mounted) return;
+    final error = ref.read(authProvider).error;
+    if (error != null) {
+      _showError(error);
     }
   }
 
@@ -316,8 +352,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SizedBox(height: 16),
             SocialLoginButton(
               text: 'Continue with Google',
-              icon: Icons.g_mobiledata_rounded,
-              onPressed: () => _showUnavailableMessage('Google sign-in'),
+              iconWidget: const GoogleLogo(),
+              onPressed: isLoading ? null : _onGoogleSignIn,
             ),
             const SizedBox(height: 18),
             PressScale(

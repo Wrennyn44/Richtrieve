@@ -4,6 +4,7 @@ import '../error/exceptions.dart';
 
 class ApiClient {
   final Dio dio;
+  String? _accessToken;
 
   ApiClient({Dio? client})
       : dio = client ??
@@ -21,7 +22,8 @@ class ApiClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          // Add auth token if available
+          final token = _accessToken ?? ApiConstants.anonKey;
+          options.headers['Authorization'] = 'Bearer $token';
           return handler.next(options);
         },
         onError: (DioException error, handler) {
@@ -38,6 +40,10 @@ class ApiClient {
     );
   }
 
+  void setAccessToken(String? token) {
+    _accessToken = token;
+  }
+
   AppException _mapDioException(DioException error) {
     switch (error.type) {
       case DioExceptionType.connectionTimeout:
@@ -47,9 +53,23 @@ class ApiClient {
         return const NetworkException();
       case DioExceptionType.badResponse:
         final status = error.response?.statusCode;
-        if (status == 401) return const UnauthorizedException();
-        if (status == 404) return const NotFoundException();
-        return ServerException('Server error: $status', status);
+        final data = error.response?.data;
+        String? serverMessage;
+        if (data is Map<String, dynamic>) {
+          serverMessage = (data['message'] ?? data['error'])?.toString();
+        }
+        if (status == 401) {
+          return UnauthorizedException(
+            serverMessage ?? 'Unauthorized access',
+          );
+        }
+        if (status == 404) {
+          return NotFoundException(serverMessage ?? 'Resource not found');
+        }
+        return ServerException(
+          serverMessage ?? 'Server error: $status',
+          status,
+        );
       default:
         return AppException(error.message ?? 'Unknown network error');
     }
@@ -58,15 +78,26 @@ class ApiClient {
   Future<Response<T>> get<T>(
     String path, {
     Map<String, dynamic>? queryParameters,
+    Options? options,
   }) async {
-    return dio.get<T>(path, queryParameters: queryParameters);
+    return dio.get<T>(
+      path,
+      queryParameters: queryParameters,
+      options: options,
+    );
   }
 
   Future<Response<T>> post<T>(
     String path, {
     dynamic data,
     Map<String, dynamic>? queryParameters,
+    Options? options,
   }) async {
-    return dio.post<T>(path, data: data, queryParameters: queryParameters);
+    return dio.post<T>(
+      path,
+      data: data,
+      queryParameters: queryParameters,
+      options: options,
+    );
   }
 }

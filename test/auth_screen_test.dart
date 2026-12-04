@@ -67,7 +67,7 @@ void main() {
   });
 }
 
-class _RecordingAuthRepository implements AuthRepository {
+class _RecordingAuthRepository extends FakeAuthRepository {
   String? identifier;
 
   @override
@@ -78,16 +78,4 @@ class _RecordingAuthRepository implements AuthRepository {
     this.identifier = identifier;
     throw StateError('Reject test login');
   }
-
-  @override
-  Future<AuthResponse> register({
-    required String name,
-    required String email,
-    required String password,
-  }) {
-    throw UnimplementedError();
-  }
-
-  @override
-  Future<void> logout() async {}
 }

@@ -6,6 +6,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/buttons/press_scale.dart';
 import '../../../../shared/widgets/primary_button.dart';
+import '../state/auth_provider.dart';
 import '../widgets/auth_text_field.dart';
 import '../widgets/social_login_button.dart';
 
@@ -44,18 +45,57 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  void _onRegister() {
-    if (_formKey.currentState?.validate() ?? false) {
-      _showUnavailableMessage('Account registration');
+  Future<void> _onRegister() async {
+    if (ref.read(authProvider).isLoading ||
+        !(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
+    final fullName =
+        '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'
+            .trim();
+    await ref.read(authProvider.notifier).register(
+          name: fullName,
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+        );
+    if (!mounted) return;
+
+    final result = ref.read(authProvider);
+    if (result.isAuthenticated) {
+      context.go('/');
+    } else if (result.infoMessage != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(result.infoMessage!)));
+      context.go('/login');
+    } else if (result.error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(result.error!),
+            backgroundColor: AppColors.lost,
+          ),
+        );
     }
   }
 
-  void _showUnavailableMessage(String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('$feature is not configured in this build.')),
-      );
+  Future<void> _onGoogleSignIn() async {
+    if (ref.read(authProvider).isLoading) return;
+    await ref.read(authProvider.notifier).signInWithGoogle();
+    if (!mounted) return;
+    final error = ref.read(authProvider).error;
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(error),
+            backgroundColor: AppColors.lost,
+          ),
+        );
+    }
   }
 
   @override
@@ -369,8 +409,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             const SizedBox(height: 14),
             SocialLoginButton(
               text: 'Continue with Google',
-              icon: Icons.g_mobiledata_rounded,
-              onPressed: () => _showUnavailableMessage('Google sign-in'),
+              iconWidget: const GoogleLogo(),
+              onPressed:
+                  ref.watch(authProvider).isLoading ? null : _onGoogleSignIn,
             ),
           ],
         ),
