@@ -1,5 +1,4 @@
-
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 set -euo pipefail
 
 FLUTTER_VERSION="3.47.2"
@@ -17,6 +16,9 @@ if [ ! -x "$FLUTTER_HOME/bin/flutter" ]; then
 fi
 
 export PATH="$FLUTTER_HOME/bin:$PATH"
+
+echo "Fixing Git safe directory..."
+git config --global --add safe.directory "$FLUTTER_HOME"    
 
 echo "Checking Flutter version..."
 flutter --version
