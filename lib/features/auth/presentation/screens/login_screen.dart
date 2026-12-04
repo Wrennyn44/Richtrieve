@@ -325,7 +325,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 color: _lavender,
                 borderRadius: BorderRadius.circular(20),
                 child: InkWell(
-                  onTap: () => context.go('/submit'),
+                  onTap: () => context.push('/submit'),
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
