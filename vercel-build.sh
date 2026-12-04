@@ -1,4 +1,5 @@
-﻿#!/usr/bin/env bash
+﻿```bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 FLUTTER_VERSION="3.47.2"
@@ -17,8 +18,9 @@ fi
 
 export PATH="$FLUTTER_HOME/bin:$PATH"
 
-echo "Fixing Git safe directory..."
-git config --global --add safe.directory "$FLUTTER_HOME"    
+echo "Fixing Git safe directories..."
+git config --global --add safe.directory "$FLUTTER_HOME"
+git config --global --add safe.directory /vercel/flutter
 
 echo "Checking Flutter version..."
 flutter --version
@@ -30,3 +32,4 @@ echo "Building Richtrieve for web..."
 flutter build web
 
 echo "Flutter web build completed!"
+```
