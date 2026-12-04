@@ -55,11 +55,15 @@ Future<String> buildLeafletDocument(List<ItemModel> items) async {
   final campusImageDataUrl = await _loadCampusImageDataUrl();
   return template
       .replaceFirst('__REPORTS_JSON__', encodeMapReports(items))
-      .replaceFirst('__CAMPUS_IMAGE_DATA__', campusImageDataUrl)
+      .replaceAll('__CAMPUS_IMAGE_DATA__', campusImageDataUrl)
       .replaceAll('__CAMPUS_NAME__', CampusLocation.name)
       .replaceAll('__CAMPUS_PLUS_CODE__', CampusLocation.plusCode)
       .replaceAll('__CAMPUS_ADDRESS__', CampusLocation.address)
       .replaceAll('__CAMPUS_LATITUDE__', CampusLocation.latitude.toString())
+      .replaceAll(
+        '__CAMPUS_DISPLAY_LATITUDE__',
+        CampusLocation.latitude.toStringAsFixed(6),
+      )
       .replaceAll('__CAMPUS_LONGITUDE__', CampusLocation.longitude.toString())
       .replaceAll(
         '__CAMPUS_PIN_LATITUDE__',

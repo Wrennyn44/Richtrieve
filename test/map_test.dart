@@ -19,7 +19,7 @@ void main() {
   });
 
   test(
-    'Leaflet document contains real providers and the campus popup',
+    'Leaflet document has clean map canvas and collapsible controls sidebar',
     () async {
       final document = await buildLeafletDocument(const []);
 
@@ -28,25 +28,23 @@ void main() {
       expect(document, contains('tile.openstreetmap.org'));
       expect(document, contains('data-layer="campus"'));
       expect(document, contains('data-layer="hybrid"'));
+      expect(document, contains('id="sidebar-toggle"'));
+      expect(document, contains('id="map-sidebar"'));
       expect(document, contains('data:image/jpeg;base64,'));
       expect(document, isNot(contains('__CAMPUS_IMAGE_DATA__')));
       expect(document, contains('L.imageOverlay('));
-      expect(
-        document,
-        contains(
-          "map.on('click', (event) => showSelectedCoordinates(event.latlng))",
-        ),
-      );
-      expect(document, contains("selectedCoordinateMarker.on('dragend'"));
-      expect(document, contains('14.9066389° N, 120.8945528° E'));
       expect(document, contains('const CAMPUS = [14.90602, 120.89548]'));
-      expect(document, contains('WV4W+F56'));
-      expect(document, contains('Elevation: 11 meters'));
       expect(document, contains('id="tilt"'));
       expect(document, contains('title="Switch to 3D view"'));
       expect(document, contains("map.setPitch(is3D ? 55 : 0"));
       expect(document, contains('title="Rotate map in 3D"'));
       expect(document, contains('(map.getBearing() + 45) % 360'));
+      // Removed overlays (#1 purple boundary/pin, #3 coordinate card, #4 compass, #5 location card)
+      expect(document, isNot(contains('campus-boundary')));
+      expect(document, isNot(contains('campus-pin')));
+      expect(document, isNot(contains('id="coordinate-card"')));
+      expect(document, isNot(contains('id="north-arrow"')));
+      expect(document, isNot(contains('class="map-panel location-card"')));
       expect(document, isNot(contains('ol.js')));
       expect(document, isNot(contains('campus.jpg')));
       expect(document, isNot(contains('__REPORTS_JSON__')));

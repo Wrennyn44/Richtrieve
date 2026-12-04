@@ -22,17 +22,23 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('No items found'), findsOneWidget);
+    expect(find.text('No reports yet'), findsOneWidget);
     expect(find.textContaining('Casio'), findsNothing);
   });
 
-  testWidgets('profile contains no demo details or posts', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
+  testWidgets('profile renders hero stats and menu actions', (tester) async {
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: ProfileScreen())),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
 
-    expect(find.text('Your profile is empty'), findsOneWidget);
-    expect(find.text('Alex M.'), findsNothing);
-    expect(find.text('Active Posts'), findsNothing);
-    expect(find.text('History'), findsNothing);
+    expect(find.text('PROFILE'), findsOneWidget);
+    expect(find.text('Reported'), findsOneWidget);
+    expect(find.text('Resolved'), findsOneWidget);
+    expect(find.text('My reports'), findsOneWidget);
+    expect(find.text('Resolved items'), findsOneWidget);
+    expect(find.text('Log out'), findsOneWidget);
   });
 
   testWidgets('settings replaces inbox in the bottom navigation', (

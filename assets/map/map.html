@@ -15,279 +15,252 @@
     :root {
       color-scheme: dark;
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      --panel: rgba(15, 23, 42, .90);
-      --panel-border: rgba(255, 255, 255, .16);
-      --text: #f8fafc;
-      --muted: #cbd5e1;
-      --accent: #a78bfa;
+      --panel: rgba(7, 12, 27, .90);
+      --panel-border: rgba(181, 157, 255, .25);
+      --text: #f8f7ff;
+      --muted: #b7bfd3;
+      --accent: #a98bff;
+      --accent-strong: #784bff;
+      --shadow: 0 18px 48px rgba(1, 4, 17, .42);
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body, #map { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-    body { background: #0f172a; color: var(--text); }
+    body { background: #080d1b; color: var(--text); }
     body.map-fullscreen { position: fixed; z-index: 9999; inset: 0; }
-    #map { background: #182334; }
+    #map { background: #111827; }
 
-    .map-panel {
+    .sidebar-toggle {
       position: absolute;
-      z-index: 1000;
+      z-index: 1050;
+      top: max(18px, env(safe-area-inset-top));
+      right: max(18px, env(safe-area-inset-right));
+      display: grid;
+      width: 46px;
+      height: 46px;
+      place-items: center;
+      border: 1px solid rgba(207, 194, 255, .26);
+      border-radius: 16px;
       color: var(--text);
-      background: var(--panel);
-      border: 1px solid var(--panel-border);
-      box-shadow: 0 10px 32px rgba(0, 0, 0, .30);
+      background: rgba(8, 13, 29, .88);
+      box-shadow: 0 8px 24px rgba(1, 4, 16, .36), inset 0 1px rgba(255, 255, 255, .06);
       -webkit-backdrop-filter: blur(16px);
       backdrop-filter: blur(16px);
-    }
-
-    .location-card {
-      top: max(14px, env(safe-area-inset-top));
-      left: max(14px, env(safe-area-inset-left));
-      width: min(340px, calc(100vw - 106px));
-      padding: 14px 16px;
-      border-radius: 18px;
-      pointer-events: none;
-    }
-
-    .eyebrow {
-      margin-bottom: 5px;
-      color: var(--accent);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 1.3px;
-    }
-    .location-card h1 { margin: 0; font-size: 14px; line-height: 1.3; }
-    .address { margin-top: 3px; color: var(--muted); font-size: 11px; }
-    .coordinates {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 5px 12px;
-      margin-top: 11px;
-      color: #e2e8f0;
-      font-size: 11px;
-      font-variant-numeric: tabular-nums;
-    }
-    .elevation { grid-column: 1 / -1; color: var(--muted); }
-
-    .control-stack {
-      position: absolute;
-      z-index: 1000;
-      top: max(14px, env(safe-area-inset-top));
-      right: max(14px, env(safe-area-inset-right));
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-    }
-
-    .control-button, .layer-button {
-      display: grid;
-      place-items: center;
-      border: 1px solid var(--panel-border);
-      color: var(--text);
-      background: var(--panel);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, .28);
-      -webkit-backdrop-filter: blur(14px);
-      backdrop-filter: blur(14px);
       cursor: pointer;
-      transition: background .18s ease, transform .18s ease, border-color .18s ease;
+      transition: background .2s ease, transform .2s ease, border-color .2s ease, opacity .2s ease;
     }
-    .control-button {
-      width: 44px;
-      height: 44px;
-      border-radius: 15px;
-      font-size: 20px;
+    .sidebar-toggle svg {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
-    .tilt-button { font-size: 13px; font-weight: 700; }
-    .control-button:hover, .layer-button:hover { background: rgba(71, 85, 105, .94); }
-    .control-button:active, .layer-button:active { transform: scale(.95); }
-    .control-button:focus-visible, .layer-button:focus-visible {
+    .sidebar-toggle:hover {
+      border-color: rgba(184, 159, 255, .72);
+      background: rgba(37, 26, 73, .94);
+    }
+    .sidebar-toggle:active { transform: scale(.94); }
+    .sidebar-toggle:focus-visible,
+    .sidebar-close:focus-visible,
+    .sidebar-btn:focus-visible,
+    .layer-button:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
-    .layer-menu {
-      display: flex;
-      padding: 4px;
-      gap: 3px;
-      border-radius: 15px;
-    }
-    .layer-button {
-      min-height: 34px;
-      padding: 0 9px;
-      border-color: transparent;
-      border-radius: 10px;
-      background: transparent;
-      box-shadow: none;
-      font-size: 10px;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .layer-button[aria-pressed="true"] {
-      color: #fff;
-      background: #6d4ad1;
+    .sidebar-open .sidebar-toggle {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(.9);
     }
 
-    .zoom-controls {
+    .map-sidebar {
       position: absolute;
-      z-index: 1000;
-      bottom: max(88px, calc(env(safe-area-inset-bottom) + 72px));
-      left: max(14px, env(safe-area-inset-left));
-      display: grid;
-      gap: 7px;
-    }
-    .zoom-controls .control-button { font-size: 24px; }
-    .coordinate-card {
+      z-index: 1060;
+      top: max(14px, env(safe-area-inset-top));
       right: max(14px, env(safe-area-inset-right));
-      bottom: max(20px, env(safe-area-inset-bottom));
-      max-width: min(320px, calc(100vw - 100px));
-      padding: 11px 14px;
-      border-radius: 14px;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: min(244px, calc(100vw - 28px));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+      border-radius: 22px;
+      color: var(--text);
+      background: linear-gradient(145deg, rgba(10, 15, 33, .95), rgba(8, 12, 27, .88));
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--shadow), inset 0 1px rgba(255, 255, 255, .06);
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
+      overflow-y: auto;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(18px);
+      transition: opacity .22s ease, transform .22s ease;
     }
-    .coordinate-label {
-      color: var(--muted);
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: .5px;
+    .sidebar-open .map-sidebar {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(0);
     }
-    .coordinate-value {
-      margin-top: 4px;
-      color: #fff;
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-      line-height: 1.4;
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, .1);
     }
-    .coordinate-hint {
-      margin-top: 4px;
-      color: var(--muted);
-      font-size: 10px;
-      line-height: 1.35;
-    }
-    .coordinate-marker {
-      width: 22px;
-      height: 22px;
-      border: 3px solid #fff;
-      border-radius: 50%;
-      background: #5945db;
-      box-shadow: 0 0 0 5px rgba(89, 69, 219, .28), 0 2px 8px #000;
-    }
-    #rotate {
-      font-size: 19px;
+    .sidebar-title {
+      font-size: 13px;
       font-weight: 800;
+      letter-spacing: .2px;
     }
-
-    .leaflet-control-attribution {
-      max-width: min(78vw, 480px);
-      border-radius: 8px 0 0 0;
-      color: #e2e8f0 !important;
-      background: rgba(15, 23, 42, .78) !important;
-      font-size: 10px !important;
-    }
-    .leaflet-control-attribution a { color: #c4b5fd !important; }
-    .leaflet-control-scale-line {
-      border: 1px solid rgba(255, 255, 255, .8) !important;
-      border-top: 0 !important;
-      color: #fff !important;
-      background: rgba(15, 23, 42, .75) !important;
-      text-shadow: 0 1px #000 !important;
-    }
-    .leaflet-bottom.leaflet-left { bottom: max(22px, env(safe-area-inset-bottom)); }
-    .leaflet-control-scale { margin-left: 72px !important; }
-
-    .campus-pin {
+    .sidebar-close {
       display: grid;
-      width: 38px;
-      height: 38px;
+      width: 34px;
+      height: 34px;
       place-items: center;
-      border: 3px solid #fff;
-      border-radius: 50% 50% 50% 4px;
-      color: #fff;
-      background: #6d4ad1;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, .5);
-      font-size: 19px;
-      transform: rotate(-45deg);
-    }
-    .campus-pin span { transform: rotate(45deg); }
-    .report-pin {
-      width: 17px;
-      height: 17px;
-      border: 3px solid #fff;
-      border-radius: 50%;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, .6);
-    }
-    .report-pin.lost { background: #ef4444; }
-    .report-pin.found { background: #10b981; }
-    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-      color: #f8fafc;
-      background: #111827;
-    }
-    .leaflet-popup-content { min-width: 190px; margin: 12px 14px; }
-    .popup-title { margin: 0 0 7px; color: #fff; font-size: 14px; font-weight: 800; }
-    .popup-line { margin: 4px 0; color: #cbd5e1; font-size: 12px; line-height: 1.4; }
-    .popup-action {
-      margin-top: 9px;
-      padding: 7px 10px;
-      border: 0;
-      border-radius: 8px;
-      color: #fff;
-      background: #6d4ad1;
-      font-weight: 700;
+      border: 1px solid rgba(207, 194, 255, .2);
+      border-radius: 11px;
+      color: var(--text);
+      background: rgba(255, 255, 255, .05);
       cursor: pointer;
     }
-
-    .tile-error {
-      position: absolute;
-      z-index: 900;
-      right: 14px;
-      bottom: max(32px, env(safe-area-inset-bottom));
-      left: 14px;
-      display: none;
-      padding: 10px 12px;
-      border: 1px solid rgba(248, 113, 113, .45);
-      border-radius: 12px;
-      color: #fee2e2;
-      background: rgba(127, 29, 29, .92);
-      font-size: 12px;
-      text-align: center;
+    .sidebar-close svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
     }
-    .tile-error.visible { display: block; }
-    .map-loading {
-      position: absolute;
-      z-index: 850;
-      top: 50%;
-      left: 50%;
+    .sidebar-close:hover { background: rgba(120, 75, 255, .28); border-color: rgba(184, 159, 255, .6); }
+
+    .sidebar-section-label {
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .sidebar-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .sidebar-zoom-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .sidebar-btn {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 11px 15px;
-      border: 1px solid var(--panel-border);
-      border-radius: 14px;
-      color: #fff;
-      background: var(--panel);
-      box-shadow: 0 8px 26px rgba(0, 0, 0, .28);
-      transform: translate(-50%, -50%);
+      width: 100%;
+      min-height: 40px;
+      padding: 0 12px;
+      border: 1px solid rgba(207, 194, 255, .18);
+      border-radius: 13px;
+      color: var(--text);
+      background: rgba(255, 255, 255, .04);
       font-size: 12px;
-      pointer-events: none;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background .18s ease, border-color .18s ease, transform .18s ease;
     }
-    .map-loading.hidden { display: none; }
-    .loading-spinner {
+    .sidebar-zoom-row .sidebar-btn {
+      justify-content: center;
+      gap: 6px;
+      padding: 0 8px;
+    }
+    .sidebar-btn svg {
+      width: 17px;
+      height: 17px;
+      flex: 0 0 auto;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .sidebar-btn:hover {
+      border-color: rgba(184, 159, 255, .68);
+      background: rgba(37, 26, 73, .9);
+    }
+    .sidebar-btn:active { transform: scale(.97); }
+    .sidebar-btn[aria-pressed="true"] {
+      border-color: var(--accent);
+      color: #fff;
+      background: rgba(120, 75, 255, .52);
+    }
+    .tilt-badge {
+      display: inline-grid;
       width: 18px;
       height: 18px;
-      border: 2px solid rgba(255, 255, 255, .25);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin .75s linear infinite;
+      place-items: center;
+      font-size: 10px;
+      font-weight: 800;
+      color: #d8ccff;
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
 
-    @media (max-width: 520px) {
-      .location-card { width: min(310px, calc(100vw - 86px)); padding: 12px; }
-      .location-card h1 { font-size: 13px; }
-      .coordinates { font-size: 10px; }
-      .control-stack {
-        top: max(128px, calc(env(safe-area-inset-top) + 128px));
-        gap: 7px;
-      }
-      .control-button { width: 40px; height: 40px; border-radius: 13px; }
-      .layer-button { min-height: 31px; padding: 0 7px; font-size: 9px; }
+    .layer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
     }
+    .layer-button {
+      min-height: 36px;
+      padding: 0 10px;
+      border: 1px solid rgba(207, 194, 255, .16);
+      border-radius: 11px;
+      color: var(--text);
+      background: rgba(255, 255, 255, .04);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .18s ease, border-color .18s ease;
+    }
+    .layer-button:hover {
+      border-color: rgba(184, 159, 255, .68);
+      background: rgba(37, 26, 73, .88);
+    }
+    .layer-button[aria-pressed="true"] {
+      border-color: transparent;
+      color: #fff;
+      background: linear-gradient(135deg, #7652ef, #5631c5);
+    }
+
+    .leaflet-control-attribution {
+      max-width: min(82vw, 480px);
+      border-radius: 9px 0 0 0;
+      color: #e2e8f0 !important;
+      background: rgba(7, 12, 27, .78) !important;
+      font-size: 9px !important;
+    }
+    .leaflet-control-attribution a { color: #c4b5fd !important; }
+
+    .report-pin { width: 18px; height: 18px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 4px rgba(255, 255, 255, .15), 0 2px 8px rgba(0, 0, 0, .6); }
+    .report-pin.lost { background: #ef5268; }
+    .report-pin.found { background: #21b88b; }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip { color: #f8fafc; background: #101629; }
+    .leaflet-popup-content { min-width: 190px; margin: 12px 14px; }
+    .popup-title { margin: 0 0 7px; color: #fff; font-size: 14px; font-weight: 800; }
+    .popup-line { margin: 4px 0; color: #cbd5e1; font-size: 12px; line-height: 1.4; }
+    .popup-action { margin-top: 9px; padding: 7px 10px; border: 0; border-radius: 8px; color: #fff; background: #7048e8; font-weight: 700; cursor: pointer; }
+
+    .tile-error { position: absolute; z-index: 1100; right: 14px; bottom: max(18px, env(safe-area-inset-bottom)); left: 14px; display: none; padding: 11px 14px; border: 1px solid rgba(248, 113, 113, .45); border-radius: 12px; color: #fee2e2; background: rgba(127, 29, 29, .94); font-size: 12px; text-align: center; }
+    .tile-error.visible { display: block; }
+    .map-loading { position: absolute; z-index: 850; top: 50%; left: 50%; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--panel-border); border-radius: 14px; color: #fff; background: var(--panel); box-shadow: var(--shadow); transform: translate(-50%, -50%); font-size: 12px; pointer-events: none; }
+    .map-loading.hidden { display: none; }
+    .loading-spinner { width: 18px; height: 18px; border: 2px solid rgba(255, 255, 255, .25); border-top-color: var(--accent); border-radius: 50%; animation: spin .75s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
@@ -296,40 +269,64 @@
     <span class="loading-spinner"></span>
     <span>Loading map imagery…</span>
   </div>
-  <section class="map-panel location-card" aria-label="Campus coordinates">
-    <div class="eyebrow">CAMPUS LOCATION</div>
-    <h1>__CAMPUS_NAME__</h1>
-    <div class="address">Plaridel, Bulacan, Philippines</div>
-    <div class="coordinates">
-      <span>__CAMPUS_LATITUDE__° N</span>
-      <span>__CAMPUS_LONGITUDE__° E</span>
-      <span class="elevation">Elevation: __CAMPUS_ELEVATION__ m</span>
-    </div>
-  </section>
 
-  <div class="control-stack" aria-label="Map controls">
-    <div class="map-panel layer-menu" role="group" aria-label="Map layer">
+  <button class="sidebar-toggle" id="sidebar-toggle" type="button" title="Open map controls" aria-label="Open map controls" aria-expanded="false" aria-controls="map-sidebar">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 6h16M4 12h16M4 18h16"></path>
+    </svg>
+  </button>
+
+  <aside class="map-sidebar" id="map-sidebar" aria-label="Map controls" aria-hidden="true">
+    <div class="sidebar-header">
+      <span class="sidebar-title">Map Controls</span>
+      <button class="sidebar-close" id="sidebar-close" type="button" title="Close map controls" aria-label="Close map controls">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+      </button>
+    </div>
+
+    <div class="sidebar-section-label">Actions</div>
+    <div class="sidebar-actions">
+      <button class="sidebar-btn" id="locate" type="button" title="Show my location" aria-label="Show my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"></circle><circle cx="12" cy="12" r="2"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path></svg>
+        <span>My Location</span>
+      </button>
+      <button class="sidebar-btn" id="tilt" type="button" title="Switch to 3D view" aria-label="Switch to 3D view" aria-pressed="false">
+        <span class="tilt-badge" id="tilt-badge">3D</span>
+        <span id="tilt-label">3D View</span>
+      </button>
+      <button class="sidebar-btn" id="rotate" type="button" title="Rotate map in 3D" aria-label="Rotate map in 3D">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"></path><path d="M21 3v6h-6"></path></svg>
+        <span>Rotate 45°</span>
+      </button>
+      <div class="sidebar-zoom-row">
+        <button class="sidebar-btn" id="zoom-in" type="button" title="Zoom in" aria-label="Zoom in">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+          <span>In</span>
+        </button>
+        <button class="sidebar-btn" id="zoom-out" type="button" title="Zoom out" aria-label="Zoom out">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg>
+          <span>Out</span>
+        </button>
+      </div>
+      <button class="sidebar-btn" id="reset" type="button" title="Reset to Richwell Colleges" aria-label="Reset to Richwell Colleges">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.8 7.3"></path><path d="M4 4v6h6"></path><path d="M12 8v4l2.5 1.5"></path></svg>
+        <span>Reset View</span>
+      </button>
+      <button class="sidebar-btn" id="fullscreen" type="button" title="Toggle full screen" aria-label="Toggle full screen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
+        <span>Fullscreen</span>
+      </button>
+    </div>
+
+    <div class="sidebar-section-label">Map Layer</div>
+    <div class="layer-grid" id="layer-menu" role="group" aria-label="Map layer">
       <button class="layer-button" type="button" data-layer="campus" aria-pressed="true">Campus</button>
       <button class="layer-button" type="button" data-layer="satellite" aria-pressed="false">Satellite</button>
       <button class="layer-button" type="button" data-layer="street" aria-pressed="false">Street</button>
       <button class="layer-button" type="button" data-layer="hybrid" aria-pressed="false">Hybrid</button>
     </div>
-    <button class="control-button" id="locate" type="button" title="Show my location" aria-label="Show my location">◎</button>
-    <button class="control-button" id="reset" type="button" title="Reset to Richwell Colleges" aria-label="Reset to Richwell Colleges">⌖</button>
-    <button class="control-button tilt-button" id="tilt" type="button" title="Switch to 3D view" aria-label="Switch to 3D view" aria-pressed="false">3D</button>
-    <button class="control-button" id="rotate" type="button" title="Rotate map in 3D" aria-label="Rotate map in 3D">↻</button>
-    <button class="control-button" id="fullscreen" type="button" title="Toggle full screen" aria-label="Toggle full screen">⛶</button>
-  </div>
+  </aside>
 
-  <div class="zoom-controls" aria-label="Zoom controls">
-    <button class="control-button" id="zoom-in" type="button" title="Zoom in" aria-label="Zoom in">+</button>
-    <button class="control-button" id="zoom-out" type="button" title="Zoom out" aria-label="Zoom out">−</button>
-  </div>
-  <div class="map-panel coordinate-card" role="status" aria-live="polite">
-    <div class="coordinate-label">TAP MAP TO PLACE A PIN</div>
-    <div class="coordinate-value" id="selected-coordinates">No location selected</div>
-    <div class="coordinate-hint">Campus image alignment is approximate; use Satellite for precise placement.</div>
-  </div>
   <div id="tile-error" class="tile-error" role="status"></div>
 
   <script
@@ -369,7 +366,7 @@
       const attributionImagery =
         'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community';
       const attributionPlaces =
-        'Labels &copy; Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS user community';
+        'Labels &copy; Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS User Community';
       const satellite = L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         { maxZoom: 19, attribution: attributionImagery, crossOrigin: true }
@@ -402,6 +399,7 @@
         maxZoom: 19,
         zoomSnap: 0.25,
         zoomDelta: 0.5,
+        zoomControl: false,
         rotate: true,
         touchRotate: true,
         touchPitch: true,
@@ -413,28 +411,44 @@
         fadeAnimation: true,
         markerZoomAnimation: true,
         tap: true,
-        attributionControl: true
+        attributionControl: false
       });
 
-      const attribution = L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map);
-      L.control.scale({ position: 'bottomleft', metric: true, imperial: true, maxWidth: 120 }).addTo(map);
+      L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map);
       satellite.addTo(map);
       const campusImage = L.imageOverlay(
         '__CAMPUS_IMAGE_DATA__',
         campusImageBounds,
         { opacity: 1, interactive: false }
       ).addTo(map);
+
       let activeLayer = 'campus';
       let tileErrorCount = 0;
       let tileErrorTimer;
       let isMapFullscreen = false;
       let is3DView = false;
+
+      const sidebarToggle = document.getElementById('sidebar-toggle');
+      const sidebarClose = document.getElementById('sidebar-close');
+      const mapSidebar = document.getElementById('map-sidebar');
       const tiltButton = document.getElementById('tilt');
+      const tiltBadge = document.getElementById('tilt-badge');
+      const tiltLabel = document.getElementById('tilt-label');
+
+      function setSidebarOpen(open) {
+        document.body.classList.toggle('sidebar-open', open);
+        sidebarToggle.setAttribute('aria-expanded', String(open));
+        mapSidebar.setAttribute('aria-hidden', String(!open));
+      }
+
+      sidebarToggle.addEventListener('click', () => setSidebarOpen(true));
+      sidebarClose.addEventListener('click', () => setSidebarOpen(false));
 
       function updateTiltButton(is3D) {
         is3DView = is3D;
         const label = is3D ? 'Switch to 2D view' : 'Switch to 3D view';
-        tiltButton.textContent = is3D ? '2D' : '3D';
+        tiltBadge.textContent = is3D ? '2D' : '3D';
+        tiltLabel.textContent = is3D ? '2D View' : '3D View';
         tiltButton.title = label;
         tiltButton.setAttribute('aria-label', label);
         tiltButton.setAttribute('aria-pressed', String(is3D));
@@ -479,75 +493,52 @@
         showTileError('The campus image could not be loaded. Switch to Satellite to continue.');
       });
 
+      function applyCampusBounds(enabled) {
+        if (enabled) {
+          const coverZoom = map.getBoundsZoom(campusImageBounds, true);
+          map.setMinZoom(coverZoom);
+          map.setMaxBounds(campusImageBounds);
+        } else {
+          map.options.maxBounds = null;
+          map.setMinZoom(3);
+        }
+      }
+
+      function fitCampusView(animate = false) {
+        applyCampusBounds(true);
+        map.fitBounds(campusImageBounds, { padding: [0, 0], animate });
+      }
+
       function setLayer(layerName) {
+        const wasCampus = activeLayer === 'campus';
         [satellite, streets, transportLabels, placeLabels, campusImage].forEach((layer) => {
           if (map.hasLayer(layer)) map.removeLayer(layer);
         });
         if (layerName === 'campus') {
-          satellite.addTo(map);
           campusImage.addTo(map);
-        } else if (layerName === 'street') {
-          streets.addTo(map);
-        } else if (layerName === 'hybrid') {
-          satellite.addTo(map);
-          transportLabels.addTo(map);
-          placeLabels.addTo(map);
+          fitCampusView(true);
         } else {
-          satellite.addTo(map);
-          layerName = 'satellite';
+          applyCampusBounds(false);
+          if (layerName === 'street') {
+            streets.addTo(map);
+          } else if (layerName === 'hybrid') {
+            satellite.addTo(map);
+            transportLabels.addTo(map);
+            placeLabels.addTo(map);
+          } else {
+            satellite.addTo(map);
+            layerName = 'satellite';
+          }
+          if (wasCampus || map.getZoom() < 15) {
+            map.setView(CAMPUS, INITIAL_ZOOM, { animate: false });
+          }
+          map.invalidateSize();
         }
         activeLayer = layerName;
         document.querySelectorAll('[data-layer]').forEach((button) => {
           button.setAttribute('aria-pressed', String(button.dataset.layer === activeLayer));
         });
       }
-
-      const campusIcon = L.divIcon({
-        className: '',
-        html: '<div class="campus-pin" aria-label="Richwell Colleges"><span>⌂</span></div>',
-        iconSize: [38, 38],
-        iconAnchor: [19, 34],
-        popupAnchor: [0, -31]
-      });
-      const campusMarker = L.marker(CAMPUS, { icon: campusIcon, title: '__CAMPUS_NAME__' }).addTo(map);
-      const campusPopup = document.createElement('div');
-      campusPopup.innerHTML =
-        '<div class="popup-title">__CAMPUS_NAME__</div>' +
-        '<div class="popup-line">__CAMPUS_PLUS_CODE__</div>' +
-        '<div class="popup-line">__CAMPUS_ADDRESS__</div>' +
-          '<div class="popup-line">__CAMPUS_LATITUDE__° N, __CAMPUS_LONGITUDE__° E</div>' +
-          '<div class="popup-line">Elevation: __CAMPUS_ELEVATION__ meters</div>';
-      campusMarker.bindPopup(campusPopup, { closeButton: true, autoPan: true });
-      campusMarker.openPopup();
-
-      const coordinateValue = document.getElementById('selected-coordinates');
-      const coordinateIcon = L.divIcon({
-        className: '',
-        html: '<div class="coordinate-marker"></div>',
-        iconSize: [22, 22],
-        iconAnchor: [11, 11]
-      });
-      let selectedCoordinateMarker;
-      function showSelectedCoordinates(point) {
-        const latitude = Number(point.lat);
-        const longitude = Number(point.lng);
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-        coordinateValue.textContent =
-          latitude.toFixed(6) + '° N, ' + longitude.toFixed(6) + '° E';
-        if (selectedCoordinateMarker) {
-          selectedCoordinateMarker.setLatLng(point);
-        } else {
-          selectedCoordinateMarker = L.marker(point, {
-            icon: coordinateIcon,
-            draggable: true,
-            title: 'Selected coordinates'
-          }).addTo(map);
-          selectedCoordinateMarker.on('dragend', () => {
-            showSelectedCoordinates(selectedCoordinateMarker.getLatLng());
-          });
-        }
-      }
-      map.on('click', (event) => showSelectedCoordinates(event.latlng));
 
       const userIcon = L.divIcon({
         className: '',
@@ -610,7 +601,9 @@
       });
 
       document.querySelectorAll('[data-layer]').forEach((button) => {
-        button.addEventListener('click', () => setLayer(button.dataset.layer));
+        button.addEventListener('click', () => {
+          setLayer(button.dataset.layer);
+        });
       });
       document.getElementById('zoom-in').addEventListener('click', () => map.zoomIn(0.5));
       document.getElementById('zoom-out').addEventListener('click', () => map.zoomOut(0.5));
@@ -619,8 +612,11 @@
           map.resetNorthPitch({ animate: true, duration: 0.6 });
         }
         updateTiltButton(false);
-        map.flyTo(CAMPUS, INITIAL_ZOOM, { duration: 1.1 });
-        campusMarker.openPopup();
+        if (activeLayer === 'campus') {
+          fitCampusView(true);
+        } else {
+          map.flyTo(CAMPUS, INITIAL_ZOOM, { duration: 1.1 });
+        }
       });
       tiltButton.addEventListener('click', () => setTiltView(!is3DView));
       document.getElementById('rotate').addEventListener('click', () => {
@@ -649,7 +645,7 @@
           { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
         );
       });
-      document.getElementById('fullscreen').addEventListener('click', async (event) => {
+      document.getElementById('fullscreen').addEventListener('click', async () => {
         isMapFullscreen = !isMapFullscreen;
         document.body.classList.toggle('map-fullscreen', isMapFullscreen);
         notifyFlutter('fullscreen_changed', { isFullscreen: isMapFullscreen });
@@ -677,7 +673,7 @@
       });
       window.addEventListener('resize', () => map.invalidateSize({ debounceMoveend: true }));
       map.whenReady(() => {
-        map.fitBounds(campusImageBounds, { padding: [24, 24], animate: false });
+        fitCampusView(false);
         hideMapLoading();
         notifyFlutter('map_ready');
       });
