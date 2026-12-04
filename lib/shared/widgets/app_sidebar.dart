@@ -1,46 +1,34 @@
 import 'package:flutter/material.dart';
 
-class AppSidebarItem {
-  const AppSidebarItem({
-    required this.id,
-    required this.label,
-    this.icon,
-  });
-
-  final String id;
-  final String label;
-  final IconData? icon;
-}
-
 class AppSidebar extends StatelessWidget {
   const AppSidebar({
     super.key,
     required this.isOpen,
     required this.onClose,
-    required this.header,
-    required this.items,
-    required this.selectedId,
-    required this.onSelected,
+    required this.isDarkMode,
+    required this.onDarkModeChanged,
   });
 
   final bool isOpen;
   final VoidCallback onClose;
-  final String header;
-  final List<AppSidebarItem> items;
-  final String selectedId;
-  final ValueChanged<String> onSelected;
+  final bool isDarkMode;
+  final ValueChanged<bool> onDarkModeChanged;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final duration =
+        reduceMotion ? Duration.zero : const Duration(milliseconds: 180);
 
     return IgnorePointer(
       ignoring: !isOpen,
       child: Stack(
         children: [
           AnimatedOpacity(
-            duration: const Duration(milliseconds: 200),
+            duration: duration,
+            curve: Curves.easeOut,
             opacity: isOpen ? 1 : 0,
             child: GestureDetector(
               onTap: onClose,
@@ -50,18 +38,22 @@ class AppSidebar extends StatelessWidget {
             ),
           ),
           AnimatedPositioned(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
+            duration: duration,
+            curve: Curves.easeOut,
             top: 0,
             bottom: 0,
-            left: isOpen ? 0 : -260,
-            width: 250,
+            left: isOpen ? 0 : -280,
+            width: 272,
             child: Material(
               color: colorScheme.surface,
-              elevation: 8,
+              elevation: 10,
+              borderRadius: const BorderRadius.horizontal(
+                right: Radius.circular(24),
+              ),
+              clipBehavior: Clip.antiAlias,
               child: SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 18, 12, 16),
+                  padding: const EdgeInsets.fromLTRB(14, 20, 14, 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -71,67 +63,68 @@ class AppSidebar extends StatelessWidget {
                           vertical: 8,
                         ),
                         child: Text(
-                          header,
+                          'SETTINGS',
                           style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.2,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 1,
                             color: colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
                       const SizedBox(height: 6),
-                      ...items.map((item) {
-                        final isSelected = item.id == selectedId;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Material(
-                            color: isSelected
-                                ? colorScheme.primaryContainer
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () => onSelected(item.id),
-                              child: SizedBox(
-                                height: 48,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      if (item.icon != null) ...[
-                                        Icon(
-                                          item.icon,
-                                          size: 20,
-                                          color: isSelected
-                                              ? colorScheme.primary
-                                              : colorScheme.onSurfaceVariant,
-                                        ),
-                                        const SizedBox(width: 12),
-                                      ],
-                                      Text(
-                                        item.label,
-                                        style: theme.textTheme.bodyLarge
-                                            ?.copyWith(
-                                          fontSize: 15,
-                                          fontWeight: isSelected
-                                              ? FontWeight.w600
-                                              : FontWeight.w500,
-                                          color: isSelected
-                                              ? colorScheme.primary
-                                              : colorScheme.onSurface,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                      Container(
+                        height: 48,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.palette_outlined,
+                              size: 20,
+                              color: colorScheme.primary,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              'Appearance',
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        height: 52,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: colorScheme.outline),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Dark mode',
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      }),
+                            Switch(
+                              value: isDarkMode,
+                              onChanged: onDarkModeChanged,
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),

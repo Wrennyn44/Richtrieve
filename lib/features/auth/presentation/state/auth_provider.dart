@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/error/exceptions.dart';
 import '../../../../core/network/api_client.dart';
@@ -54,6 +57,50 @@ class AuthNotifier extends StateNotifier<AuthState> {
     return e.toString().replaceFirst('Exception: ', '');
   }
 
+  Future<void> _saveUserMeta({
+    required String email,
+    String? username,
+    String? studentId,
+  }) async {
+    final cleanUsername = username?.trim();
+    final cleanStudentId = studentId?.trim();
+    if ((cleanUsername == null || cleanUsername.isEmpty) &&
+        (cleanStudentId == null || cleanStudentId.isEmpty)) {
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'user_meta_${email.trim().toLowerCase()}',
+        jsonEncode({
+          if (cleanUsername != null && cleanUsername.isNotEmpty)
+            'username': cleanUsername,
+          if (cleanStudentId != null && cleanStudentId.isNotEmpty)
+            'studentId': cleanStudentId,
+        }),
+      );
+    } catch (_) {}
+  }
+
+  Future<UserModel> _hydrateUserMeta(UserModel user) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('user_meta_${user.email.trim().toLowerCase()}');
+      if (raw == null || raw.isEmpty) return user;
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      return user.copyWith(
+        username: (user.username?.isNotEmpty ?? false)
+            ? user.username
+            : map['username'] as String?,
+        studentId: (user.studentId?.isNotEmpty ?? false)
+            ? user.studentId
+            : map['studentId'] as String?,
+      );
+    } catch (_) {
+      return user;
+    }
+  }
+
   Future<void> login(String identifier, String password) async {
     state = state.copyWith(isLoading: true, error: null, infoMessage: null);
     try {
@@ -61,7 +108,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         identifier: identifier,
         password: password,
       );
-      state = state.copyWith(isLoading: false, user: response.user);
+      final user = await _hydrateUserMeta(response.user);
+      state = state.copyWith(isLoading: false, user: user);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _formatError(e));
     }
@@ -71,16 +119,24 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String name,
     required String email,
     required String password,
+    String? username,
+    String? studentId,
   }) async {
     state = state.copyWith(isLoading: true, error: null, infoMessage: null);
     try {
+      await _saveUserMeta(
+        email: email,
+        username: username,
+        studentId: studentId,
+      );
       final result = await _repository.register(
         name: name,
         email: email,
         password: password,
       );
       if (result.session != null) {
-        state = state.copyWith(isLoading: false, user: result.session!.user);
+        final user = await _hydrateUserMeta(result.session!.user);
+        state = state.copyWith(isLoading: false, user: user);
       } else {
         state = state.copyWith(
           isLoading: false,
@@ -100,7 +156,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(isLoading: true, error: null, infoMessage: null);
     try {
       final response = await _repository.verifyEmail(email: email, code: code);
-      state = state.copyWith(isLoading: false, user: response.user);
+      final user = await _hydrateUserMeta(response.user);
+      state = state.copyWith(isLoading: false, user: user);
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _formatError(e));

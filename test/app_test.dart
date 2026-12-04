@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_app/app.dart';
 import 'package:my_app/core/routing/app_router.dart';
 import 'package:my_app/features/home/presentation/screens/home_screen.dart';
-import 'package:my_app/features/profile/presentation/screens/profile_screen.dart';
+import 'package:my_app/features/profile/presentation/screens/settings_screen.dart';
 
 void main() {
   testWidgets('app loads onboarding screen', (tester) async {
@@ -26,22 +26,26 @@ void main() {
     expect(find.textContaining('Casio'), findsNothing);
   });
 
-  testWidgets('profile renders hero stats and menu actions', (tester) async {
+  testWidgets('settings renders combined profile hero, appearance, and logout', (
+    tester,
+  ) async {
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: ProfileScreen())),
+      const ProviderScope(child: MaterialApp(home: SettingsScreen())),
     );
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
 
-    expect(find.text('PROFILE'), findsOneWidget);
+    expect(find.text('PROFILE & SETTINGS'), findsOneWidget);
     expect(find.text('Reported'), findsOneWidget);
     expect(find.text('Resolved'), findsOneWidget);
+    expect(find.text('MY INFORMATION'), findsOneWidget);
+    expect(find.text('ACTIVITY'), findsOneWidget);
     expect(find.text('My reports'), findsOneWidget);
     expect(find.text('Resolved items'), findsOneWidget);
     expect(find.text('Log out'), findsOneWidget);
   });
 
-  testWidgets('settings replaces inbox in the bottom navigation', (
+  testWidgets('bottom navigation has 4 tabs: Feed, Map, Pending, Settings', (
     tester,
   ) async {
     final container = ProviderContainer();
@@ -55,15 +59,12 @@ void main() {
         child: MaterialApp.router(routerConfig: router),
       ),
     );
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
 
-    final destinations = tester
-        .widget<NavigationBar>(find.byType(NavigationBar))
-        .destinations
-        .whereType<NavigationDestination>()
-        .map((destination) => destination.label);
-    expect(destinations, contains('Settings'));
-    expect(destinations, isNot(contains('Inbox')));
-    expect(find.text('Settings'), findsWidgets);
+    expect(find.text('Feed'), findsOneWidget);
+    expect(find.text('Map'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
   });
 }

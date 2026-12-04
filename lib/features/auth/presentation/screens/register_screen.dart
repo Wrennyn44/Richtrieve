@@ -58,6 +58,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           name: fullName,
           email: _emailController.text.trim(),
           password: _passwordController.text,
+          username: _usernameController.text.trim(),
+          studentId: _studentIdController.text.trim(),
         );
     if (!mounted) return;
 
