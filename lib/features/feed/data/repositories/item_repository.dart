@@ -20,7 +20,7 @@ abstract class ItemRepository {
   Future<ItemModel> getItemById(String id);
 }
 
-List<ItemModel> _filterItems(
+List<ItemModel> filterItems(
   List<ItemModel> items, {
   ItemType? type,
   String? category,
@@ -68,9 +68,10 @@ class FirestoreItemRepository implements ItemRepository {
   }) {
     return _items
         .orderBy('reportedAt', descending: true)
+        .limit(100)
         .snapshots()
         .map(
-          (snapshot) => _filterItems(
+          (snapshot) => filterItems(
             snapshot.docs.map(ItemModel.fromFirestore).toList(),
             type: type,
             category: category,
@@ -87,8 +88,9 @@ class FirestoreItemRepository implements ItemRepository {
   }) async {
     final snapshot = await _items
         .orderBy('reportedAt', descending: true)
+        .limit(100)
         .get();
-    return _filterItems(
+    return filterItems(
       snapshot.docs.map(ItemModel.fromFirestore).toList(),
       type: type,
       category: category,
@@ -135,7 +137,7 @@ class FakeItemRepository implements ItemRepository {
     String? query,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    return _filterItems(
+    return filterItems(
       _items,
       type: type,
       category: category,

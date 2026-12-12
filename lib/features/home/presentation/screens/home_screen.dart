@@ -117,9 +117,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           horizontal: 16,
                           vertical: 8,
                         ),
-                        child: FeedItemCard(
-                          item: item,
-                          onTap: () => context.push('/items/${item.id}'),
+                        child: RepaintBoundary(
+                          child: FeedItemCard(
+                            item: item,
+                            onTap: () => context.push('/items/${item.id}'),
+                          ),
                         ),
                       ),
                     ),

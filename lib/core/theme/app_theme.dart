@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class AppTokens {
   AppTokens._();
@@ -52,7 +51,15 @@ class AppTheme {
   AppTheme._();
 
   static TextTheme _buildTextTheme(TextTheme base, Color primary, Color muted) {
-    final inter = GoogleFonts.interTextTheme(base);
+    final inter = base.apply(
+      fontFamily: 'Inter',
+      fontFamilyFallback: const [
+        '-apple-system',
+        'BlinkMacSystemFont',
+        'Segoe UI',
+        'sans-serif',
+      ],
+    );
     return inter.copyWith(
       headlineMedium: inter.headlineMedium?.copyWith(
         fontSize: 28,

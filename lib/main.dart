@@ -1,5 +1,6 @@
 
-import 'package:firebase_analytics/firebase_analytics.dart';
+import 'dart:async';
+
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -23,17 +24,20 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  await FirebaseAppCheck.instance.activate(
-    providerWeb: kDebugMode
-        ? WebDebugProvider()
-        : ReCaptchaEnterpriseProvider(recaptchaSiteKey),
-
-    providerAndroid: kDebugMode
-        ? const AndroidDebugProvider()
-        : const AndroidPlayIntegrityProvider(),
-  );
-
-  FirebaseAnalytics.instance;
+  // Activate App Check asynchronously without blocking first paint; skip web
+  // activation in release when no reCAPTCHA site key is configured.
+  if (!kIsWeb || kDebugMode || recaptchaSiteKey.isNotEmpty) {
+    unawaited(
+      FirebaseAppCheck.instance.activate(
+        providerWeb: kDebugMode
+            ? WebDebugProvider()
+            : ReCaptchaEnterpriseProvider(recaptchaSiteKey),
+        providerAndroid: kDebugMode
+            ? const AndroidDebugProvider()
+            : const AndroidPlayIntegrityProvider(),
+      ),
+    );
+  }
 
   runApp(
     const ProviderScope(

@@ -3,16 +3,66 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app_shell.dart';
-import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/login_screen.dart'
+    deferred as login_screen;
 import '../../features/auth/presentation/screens/onboarding_screen.dart';
-import '../../features/auth/presentation/screens/register_screen.dart';
-import '../../features/auth/presentation/screens/verify_email_screen.dart';
-import '../../features/feed/presentation/screens/item_detail_screen.dart';
-import '../../features/feed/presentation/screens/pending_screen.dart';
+import '../../features/auth/presentation/screens/register_screen.dart'
+    deferred as register_screen;
+import '../../features/auth/presentation/screens/verify_email_screen.dart'
+    deferred as verify_email_screen;
+import '../../features/feed/presentation/screens/item_detail_screen.dart'
+    deferred as item_detail_screen;
+import '../../features/feed/presentation/screens/pending_screen.dart'
+    deferred as pending_screen;
 import '../../features/home/presentation/screens/home_screen.dart';
-import '../../features/map/presentation/screens/map_screen.dart';
-import '../../features/profile/presentation/screens/settings_screen.dart';
-import '../../features/submission/presentation/screens/submit_screen.dart';
+import '../../features/map/presentation/screens/map_screen.dart'
+    deferred as map_screen;
+import '../../features/profile/presentation/screens/settings_screen.dart'
+    deferred as settings_screen;
+import '../../features/submission/presentation/screens/submit_screen.dart'
+    deferred as submit_screen;
+
+class _DeferredRouteWidget extends StatefulWidget {
+  const _DeferredRouteWidget({
+    required this.loadLibrary,
+    required this.builder,
+  });
+
+  final Future<void> Function() loadLibrary;
+  final WidgetBuilder builder;
+
+  @override
+  State<_DeferredRouteWidget> createState() => _DeferredRouteWidgetState();
+}
+
+class _DeferredRouteWidgetState extends State<_DeferredRouteWidget> {
+  late final Future<void> _loadFuture = widget.loadLibrary();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _loadFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.done) {
+          if (snapshot.hasError) {
+            return Scaffold(
+              body: Center(
+                child: Text(
+                  'Failed to load page. Please refresh.',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+            );
+          }
+          return widget.builder(context);
+        }
+        return const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        );
+      },
+    );
+  }
+}
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -109,7 +159,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/map',
                 name: 'map',
-                builder: (context, state) => const MapScreen(),
+                builder: (context, state) => _DeferredRouteWidget(
+                  loadLibrary: map_screen.loadLibrary,
+                  builder: (_) => map_screen.MapScreen(),
+                ),
               ),
             ],
           ),
@@ -118,7 +171,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/pending',
                 name: 'pending',
-                builder: (context, state) => const PendingScreen(),
+                builder: (context, state) => _DeferredRouteWidget(
+                  loadLibrary: pending_screen.loadLibrary,
+                  builder: (_) => pending_screen.PendingScreen(),
+                ),
               ),
             ],
           ),
@@ -127,7 +183,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/settings',
                 name: 'settings',
-                builder: (context, state) => const SettingsScreen(),
+                builder: (context, state) => _DeferredRouteWidget(
+                  loadLibrary: settings_screen.loadLibrary,
+                  builder: (_) => settings_screen.SettingsScreen(),
+                ),
               ),
             ],
           ),
@@ -151,7 +210,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return _slideTransition(
             context: context,
             state: state,
-            child: ItemDetailScreen(itemId: itemId),
+            child: _DeferredRouteWidget(
+              loadLibrary: item_detail_screen.loadLibrary,
+              builder: (_) => item_detail_screen.ItemDetailScreen(itemId: itemId),
+            ),
           );
         },
       ),
@@ -162,7 +224,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _slideTransition(
           context: context,
           state: state,
-          child: const SubmitScreen(),
+          child: _DeferredRouteWidget(
+            loadLibrary: submit_screen.loadLibrary,
+            builder: (_) => submit_screen.SubmitScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -172,7 +237,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _fadeTransition(
           context: context,
           state: state,
-          child: const LoginScreen(),
+          child: _DeferredRouteWidget(
+            loadLibrary: login_screen.loadLibrary,
+            builder: (_) => login_screen.LoginScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -182,7 +250,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _slideTransition(
           context: context,
           state: state,
-          child: const RegisterScreen(),
+          child: _DeferredRouteWidget(
+            loadLibrary: register_screen.loadLibrary,
+            builder: (_) => register_screen.RegisterScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -192,8 +263,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _slideTransition(
           context: context,
           state: state,
-          child: VerifyEmailScreen(
-            initialEmail: state.uri.queryParameters['email'] ?? '',
+          child: _DeferredRouteWidget(
+            loadLibrary: verify_email_screen.loadLibrary,
+            builder: (_) => verify_email_screen.VerifyEmailScreen(
+              initialEmail: state.uri.queryParameters['email'] ?? '',
+            ),
           ),
         ),
       ),

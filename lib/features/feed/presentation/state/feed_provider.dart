@@ -20,18 +20,22 @@ final selectedCategoryProvider = StateProvider<String>((ref) => 'All');
 // Search query
 final feedSearchQueryProvider = StateProvider<String>((ref) => '');
 
-final feedItemsProvider = StreamProvider<List<ItemModel>>((ref) {
+/// Single shared Firestore stream so filter changes and tabs reuse one listener.
+final allItemsStreamProvider = StreamProvider<List<ItemModel>>((ref) {
   final repository = ref.watch(itemRepositoryProvider);
+  return repository.watchItems();
+});
+
+final feedItemsProvider = StreamProvider<List<ItemModel>>((ref) async* {
+  final items = await ref.watch(allItemsStreamProvider.future);
   final type = ref.watch(selectedFeedTypeProvider);
   final category = ref.watch(selectedCategoryProvider);
   final query = ref.watch(feedSearchQueryProvider);
 
-  return repository.watchItems(type: type, category: category, query: query);
+  yield filterItems(items, type: type, category: category, query: query);
 });
 
-final pendingItemsProvider = StreamProvider<List<ItemModel>>((ref) {
-  final repository = ref.watch(itemRepositoryProvider);
-  return repository.watchItems().map(
-    (items) => items.where((item) => !item.isResolved).toList(),
-  );
+final pendingItemsProvider = StreamProvider<List<ItemModel>>((ref) async* {
+  final items = await ref.watch(allItemsStreamProvider.future);
+  yield items.where((item) => !item.isResolved).toList();
 });

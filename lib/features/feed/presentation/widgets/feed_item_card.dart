@@ -49,6 +49,7 @@ class FeedItemCard extends StatelessWidget {
                           Image.network(
                             imageUrl,
                             fit: BoxFit.cover,
+                            cacheWidth: 800,
                             errorBuilder: (context, error, stackTrace) =>
                                 Center(
                                   child: Icon(
