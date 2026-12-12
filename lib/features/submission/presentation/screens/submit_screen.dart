@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../auth/presentation/state/auth_provider.dart';
 import '../../../map/data/map_location.dart';
 import '../state/submission_provider.dart';
 
@@ -53,10 +54,18 @@ class _SubmissionWizardScreenState
   final TextEditingController _locationController = TextEditingController(
     text: 'Richwell Colleges, Inc. (Campus Landmark)',
   );
+  final TextEditingController _fullNameController = TextEditingController();
+  final TextEditingController _gmailController = TextEditingController();
+  final TextEditingController _studentIdNameController =
+      TextEditingController();
+  final TextEditingController _studentIdController = TextEditingController();
   Offset _pinnedMapPosition = const Offset(0.5, 0.5);
   double _pinnedLatitude = CampusLocation.pinLatitude;
   double _pinnedLongitude = CampusLocation.pinLongitude;
   String _selectedCategory = 'Electronics';
+  String? _studentIdPath;
+  Uint8List? _studentIdBytes;
+  String? _studentIdFileName;
   final List<String> _categories = [
     'Electronics',
     'Pets',
@@ -72,6 +81,12 @@ class _SubmissionWizardScreenState
   void initState() {
     super.initState();
     _isLostItem = widget.isLostItem;
+    final user = ref.read(authProvider).user;
+    if (user != null) {
+      _fullNameController.text = user.name;
+      _gmailController.text = user.email;
+      _studentIdNameController.text = user.studentId ?? '';
+    }
   }
 
   void _nextStep() {
@@ -169,6 +184,60 @@ class _SubmissionWizardScreenState
       );
   }
 
+  void _showDetailsError(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: AppColors.lost),
+      );
+  }
+
+  Future<void> _pickStudentId() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from library'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    try {
+      final image = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 90,
+        maxWidth: 1800,
+        maxHeight: 1800,
+      );
+      if (image == null || !mounted) return;
+      final bytes = await image.readAsBytes();
+      if (bytes.lengthInBytes > 5 * 1024 * 1024) {
+        _showDetailsError('Student ID must be 5 MB or smaller.');
+        return;
+      }
+      setState(() {
+        _studentIdPath = image.path;
+        _studentIdBytes = bytes;
+        _studentIdFileName = image.name;
+      });
+    } on Exception catch (error) {
+      if (!mounted) return;
+      _showDetailsError(error.toString());
+    }
+  }
+
   Future<void> _submitReport() async {
     if (ref.read(submissionProvider).isSubmitting) return;
     HapticFeedback.mediumImpact();
@@ -184,6 +253,15 @@ class _SubmissionWizardScreenState
           isLost: _isLostItem,
           location: _locationController.text,
           imagePath: _imagePath,
+          itemImageBytes: _imageBytes,
+          fullName: _fullNameController.text.trim(),
+          gmailAddress: _gmailController.text.trim(),
+          studentIdName: _studentIdNameController.text.trim(),
+          studentIdPath: _studentIdPath,
+          studentIdBytes: _studentIdBytes,
+          studentIdFileName: _studentIdFileName,
+          latitude: _pinnedLatitude,
+          longitude: _pinnedLongitude,
         );
 
     if (mounted) {
@@ -205,7 +283,7 @@ class _SubmissionWizardScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Demo flow finished. Reports are not saved and nearby alerts are not sent in this build.',
+            'Report submitted. Identity verification is pending administrator review.',
           ),
         ),
       );
@@ -219,6 +297,10 @@ class _SubmissionWizardScreenState
     _titleController.dispose();
     _descController.dispose();
     _locationController.dispose();
+    _fullNameController.dispose();
+    _gmailController.dispose();
+    _studentIdNameController.dispose();
+    _studentIdController.dispose();
     super.dispose();
   }
 
@@ -648,70 +730,403 @@ class _SubmissionWizardScreenState
   }
 
   Widget _buildStep2Details() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Item Details',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final horizontalPadding = constraints.maxWidth < 380 ? 16.0 : 24.0;
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            12,
+            horizontalPadding,
+            24,
           ),
-          const SizedBox(height: 24),
-          TextFormField(
-            controller: _titleController,
-            decoration: InputDecoration(
-              labelText: 'What is it?',
-              hintText: 'e.g., Blue iPhone 13, Casio Calculator',
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 5,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFF9A3C),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Item Details',
+                          style: TextStyle(
+                            color: AppColors.deepNavy,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.7,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Help us find your lost item by providing some details below.',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 14,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              _buildDetailsTextField(
+                controller: _titleController,
+                label: 'Item Name',
+                hint: 'e.g., Blue iPhone 13',
+                icon: Icons.inventory_2_outlined,
+              ),
+              const SizedBox(height: 14),
+              _buildDetailsTextField(
+                controller: _fullNameController,
+                label: 'Full Name',
+                hint: 'Enter your full name',
+                icon: Icons.person_rounded,
+              ),
+              const SizedBox(height: 14),
+              _buildDetailsTextField(
+                controller: _gmailController,
+                label: 'Gmail Address',
+                hint: 'example@gmail.com',
+                icon: Icons.mail_rounded,
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: 18),
+              _buildIdentitySection(),
+              const SizedBox(height: 18),
+              _buildCategorySection(),
+              const SizedBox(height: 18),
+              _buildAdditionalDetails(),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDetailsTextField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required IconData icon,
+    TextInputType? keyboardType,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 21, color: AppColors.primary),
+            const SizedBox(width: 9),
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: controller,
+          keyboardType: keyboardType,
+          decoration: InputDecoration(
+            hintText: hint,
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 17,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(
+                color: AppColors.primary,
+                width: 1.6,
               ),
             ),
           ),
-          const SizedBox(height: 24),
-          const Text('Category', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8.0,
-            runSpacing: 8.0,
-            children: _categories.map((category) {
-              final isSelected = _selectedCategory == category;
-              return ChoiceChip(
-                label: Text(category),
-                selected: isSelected,
-                selectedColor: primaryIndigo.withValues(alpha: 0.1),
-                labelStyle: TextStyle(
-                  color: isSelected ? primaryIndigo : Colors.black87,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildIdentitySection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.verified_user_rounded, color: AppColors.primary),
+            SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                'Your Identity',
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
                 ),
-                onSelected: (selected) {
-                  if (selected) setState(() => _selectedCategory = category);
-                },
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 24),
-          TextFormField(
-            controller: _descController,
-            maxLines: 4,
-            decoration: InputDecoration(
-              labelText: 'Additional Details (Optional)',
-              hintText: _isLostItem
-                  ? 'Where did you last see it? Any unique marks?'
-                  : 'Leave out one identifying detail so the owner can verify it later.',
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Provide a valid student ID and name for verification.',
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+        ),
+        const SizedBox(height: 10),
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: _pickStudentId,
+            borderRadius: BorderRadius.circular(18),
+            child: CustomPaint(
+              foregroundPainter: _DashedRoundedBorderPainter(
+                color: AppColors.primary.withValues(alpha: 0.55),
+              ),
+              child: Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(minHeight: 118),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 88,
+                      height: 78,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: _studentIdBytes == null
+                          ? const Icon(
+                              Icons.badge_rounded,
+                              size: 52,
+                              color: AppColors.primary,
+                            )
+                          : Image.memory(_studentIdBytes!, fit: BoxFit.cover),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            _studentIdBytes == null
+                                ? 'Upload Student ID'
+                                : 'Student ID selected',
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _studentIdBytes == null
+                                ? 'Tap to upload an image\n(JPG, PNG • Max 5MB)'
+                                : 'Tap to change image',
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_studentIdBytes != null)
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.primary,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 12),
+        _buildDetailsTextField(
+          controller: _studentIdNameController,
+          label: 'Student ID Name',
+          hint: 'Name shown on your student ID',
+          icon: Icons.contact_mail_outlined,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategorySection() {
+    final categoryIcons = <String, IconData>{
+      'Electronics': Icons.checkroom_rounded,
+      'Pets': Icons.pets_rounded,
+      'Keys': Icons.vpn_key_rounded,
+      'Wallet': Icons.account_balance_wallet_rounded,
+      'Bags': Icons.shopping_bag_rounded,
+      'Other': Icons.more_horiz_rounded,
+    };
+    final categoryIconOverrides = <String, IconData>{
+      'Electronics': Icons.phone_android_rounded,
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.sell_rounded, color: AppColors.primary),
+            SizedBox(width: 9),
+            Text(
+              'Category',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final gap = 8.0;
+            final width = (constraints.maxWidth - gap * 2) / 3;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: _categories.map((category) {
+                final isSelected = _selectedCategory == category;
+                final icon =
+                    categoryIconOverrides[category] ??
+                    categoryIcons[category] ??
+                    Icons.category_rounded;
+                return SizedBox(
+                  width: width,
+                  child: ChoiceChip(
+                    labelPadding: EdgeInsets.zero,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 10,
+                    ),
+                    avatar: Icon(
+                      isSelected ? Icons.check_rounded : icon,
+                      size: 20,
+                      color: isSelected ? Colors.white : AppColors.primary,
+                    ),
+                    label: Text(
+                      category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isSelected ? Colors.white : AppColors.deepNavy,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                    selected: isSelected,
+                    onSelected: (selected) {
+                      if (selected) {
+                        setState(() => _selectedCategory = category);
+                      }
+                    },
+                    selectedColor: AppColors.primary,
+                    backgroundColor: AppColors.primaryLight,
+                    side: BorderSide.none,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAdditionalDetails() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(Icons.description_rounded, color: AppColors.primary),
+            SizedBox(width: 9),
+            Text(
+              'Additional Details (Optional)',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        TextFormField(
+          controller: _descController,
+          maxLines: 4,
+          maxLength: 500,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'Tell us more about your item...',
+            filled: true,
+            fillColor: Colors.white,
+            counterText: '${_descController.text.length}/500',
+            contentPadding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(
+                color: AppColors.primary,
+                width: 1.6,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -916,15 +1331,16 @@ class _SubmissionWizardScreenState
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          OutlinedButton(
+          OutlinedButton.icon(
             onPressed: isSubmitting ? null : _prevStep,
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.primary,
-              minimumSize: const Size(112, 48),
+              minimumSize: const Size(112, 52),
               side: const BorderSide(color: AppColors.primary),
               shape: const StadiumBorder(),
             ),
-            child: Text(_currentStep == 0 ? 'Cancel' : 'Back'),
+            icon: const Icon(Icons.arrow_back_rounded, size: 20),
+            label: Text(_currentStep == 0 ? 'Back' : 'Back'),
           ),
           Flexible(
             child: ElevatedButton(

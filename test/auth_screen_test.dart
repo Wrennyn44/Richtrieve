@@ -7,6 +7,7 @@ import 'package:my_app/features/auth/presentation/screens/login_screen.dart';
 import 'package:my_app/features/auth/presentation/screens/register_screen.dart';
 import 'package:my_app/features/auth/presentation/screens/verify_email_screen.dart';
 import 'package:my_app/features/auth/presentation/state/auth_provider.dart';
+import 'package:my_app/shared/models/user_model.dart';
 
 void main() {
   testWidgets('login screen renders on a phone-sized viewport', (tester) async {
@@ -41,6 +42,25 @@ void main() {
     expect(find.text('Student ID'), findsOneWidget);
     expect(find.textContaining('Create Account'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  test('registration keeps a newly created signed-in account after a later '
+      'registration step fails', () async {
+    final repository = _CreatedAccountRecoveryRepository();
+    final notifier = AuthNotifier(repository);
+    addTearDown(notifier.dispose);
+
+    await notifier.register(
+      name: 'Jane Doe',
+      email: 'jane@richwell.edu.ph',
+      password: 'password123',
+      username: 'jane_doe',
+      studentId: '12345',
+    );
+
+    expect(notifier.state.isAuthenticated, isTrue);
+    expect(notifier.state.user?.email, 'jane@richwell.edu.ph');
+    expect(notifier.state.error, isNull);
   });
 
   testWidgets('login accepts a username and passes it to authentication', (
@@ -125,4 +145,26 @@ class _RecordingAuthRepository extends FakeAuthRepository {
     this.identifier = identifier;
     throw StateError('Reject test login');
   }
+}
+
+class _CreatedAccountRecoveryRepository extends FakeAuthRepository {
+  @override
+  Future<RegistrationResult> register({
+    required String name,
+    required String email,
+    required String password,
+    String? username,
+    String? studentId,
+  }) async {
+    throw StateError('Profile setup failed after account creation');
+  }
+
+  @override
+  Future<UserModel?> getCurrentUser() async => const UserModel(
+    id: 'created-user',
+    name: 'Jane Doe',
+    email: 'jane@richwell.edu.ph',
+    username: 'jane_doe',
+    studentId: '12345',
+  );
 }

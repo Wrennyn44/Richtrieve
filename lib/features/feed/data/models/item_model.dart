@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 enum ItemType { lost, found }
 
 class ItemModel {
@@ -34,22 +36,51 @@ class ItemModel {
   });
 
   factory ItemModel.fromJson(Map<String, dynamic> json) {
+    final rawType = json['type'] as String?;
+    final type = rawType != null
+        ? (rawType == 'lost' ? ItemType.lost : ItemType.found)
+        : ((json['is_lost'] as bool? ?? true)
+              ? ItemType.lost
+              : ItemType.found);
+
     return ItemModel(
-      id: json['id'] as String,
-      title: json['title'] as String,
-      description: json['description'] as String,
-      category: json['category'] as String,
-      type: (json['type'] as String) == 'lost' ? ItemType.lost : ItemType.found,
-      imageUrl: json['imageUrl'] as String?,
-      locationName: json['locationName'] as String,
-      latitude: (json['latitude'] as num).toDouble(),
-      longitude: (json['longitude'] as num).toDouble(),
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? 'Untitled Item',
+      description: json['description'] as String? ?? '',
+      category: json['category'] as String? ?? 'Other',
+      type: type,
+      imageUrl: json['imageUrl'] as String? ?? json['image_url'] as String?,
+      locationName:
+          json['locationName'] as String? ??
+          json['location'] as String? ??
+          'Campus',
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0.0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0.0,
       distanceMiles: (json['distanceMiles'] as num?)?.toDouble() ?? 0.5,
-      reportedAt: DateTime.parse(json['reportedAt'] as String),
-      userId: json['userId'] as String,
-      userName: json['userName'] as String? ?? 'Community Member',
-      isResolved: json['isResolved'] as bool? ?? false,
+      reportedAt: _parseDateTime(json['reportedAt'] ?? json['created_at']),
+      userId: json['userId'] as String? ?? json['user_id'] as String? ?? '',
+      userName:
+          json['userName'] as String? ??
+          json['full_name'] as String? ??
+          'Community Member',
+      isResolved:
+          json['isResolved'] as bool? ?? (json['status'] == 'resolved'),
     );
+  }
+
+  factory ItemModel.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? const <String, dynamic>{};
+    return ItemModel.fromJson({...data, 'id': doc.id});
+  }
+
+  static DateTime _parseDateTime(dynamic value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+    if (value is String && value.isNotEmpty) {
+      return DateTime.tryParse(value) ?? DateTime.now();
+    }
+    return DateTime.now();
   }
 
   Map<String, dynamic> toJson() {

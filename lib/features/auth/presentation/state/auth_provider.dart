@@ -1,20 +1,20 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/error/exceptions.dart';
-import '../../../../core/network/api_client.dart';
 import '../../../../shared/models/user_model.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/services/oauth_platform_helper.dart' as oauth_helper;
 
-final apiClientProvider = Provider<ApiClient>((ref) {
-  return ApiClient();
-});
-
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  return InsForgeAuthRepository(ref.watch(apiClientProvider));
+  if (Firebase.apps.isEmpty) {
+    return FakeAuthRepository();
+  }
+  return FirebaseAuthRepository();
 });
 
 class AuthState {
@@ -49,8 +49,28 @@ class AuthState {
 
 class AuthNotifier extends StateNotifier<AuthState> {
   final AuthRepository _repository;
+  StreamSubscription<UserModel?>? _authSub;
 
-  AuthNotifier(this._repository) : super(const AuthState());
+  AuthNotifier(this._repository) : super(const AuthState()) {
+    _authSub = _repository.authStateChanges().listen((user) async {
+      if (state.isLoading) return;
+      if (user == null) {
+        if (state.user != null) {
+          state = const AuthState();
+        }
+        return;
+      }
+      final hydrated = await _hydrateUserMeta(user);
+      if (state.isLoading) return;
+      state = state.copyWith(user: hydrated, error: state.error);
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
 
   String _formatError(Object e) {
     if (e is AppException) return e.message;
@@ -85,7 +105,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<UserModel> _hydrateUserMeta(UserModel user) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString('user_meta_${user.email.trim().toLowerCase()}');
+      final raw = prefs.getString(
+        'user_meta_${user.email.trim().toLowerCase()}',
+      );
       if (raw == null || raw.isEmpty) return user;
       final map = jsonDecode(raw) as Map<String, dynamic>;
       return user.copyWith(
@@ -133,6 +155,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         name: name,
         email: email,
         password: password,
+        username: username,
+        studentId: studentId,
       );
       if (result.session != null) {
         final user = await _hydrateUserMeta(result.session!.user);
@@ -145,6 +169,24 @@ class AuthNotifier extends StateNotifier<AuthState> {
         );
       }
     } catch (e) {
+      try {
+        final currentUser = await _repository.getCurrentUser();
+        if (currentUser != null &&
+            currentUser.email.trim().toLowerCase() ==
+                email.trim().toLowerCase()) {
+          final user = await _hydrateUserMeta(currentUser);
+          state = state.copyWith(isLoading: false, user: user);
+          return;
+        }
+      } catch (recoveryError) {
+        state = state.copyWith(
+          isLoading: false,
+          error:
+              '${_formatError(e)} Unable to confirm the signed-in account: '
+              '${_formatError(recoveryError)}',
+        );
+        return;
+      }
       state = state.copyWith(isLoading: false, error: _formatError(e));
     }
   }
@@ -183,19 +225,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> signInWithGoogle() async {
     state = state.copyWith(isLoading: true, error: null, infoMessage: null);
     try {
-      final pkce = PkcePair.generate();
-      oauth_helper.saveCodeVerifier(pkce.codeVerifier);
-      final authUrl = await _repository.getGoogleAuthUrl(
-        redirectUri: oauth_helper.getOAuthRedirectUri(),
-        codeChallenge: pkce.codeChallenge,
-      );
-      final launched = oauth_helper.launchOAuthUrl(authUrl);
-      if (!launched) {
-        state = state.copyWith(
-          isLoading: false,
-          error: 'Google Sign-In redirect is only supported in web browsers in this build.',
-        );
-      }
+      final response = await _repository.signInWithGoogle();
+      final user = await _hydrateUserMeta(response.user);
+      state = state.copyWith(isLoading: false, user: user);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _formatError(e));
     }

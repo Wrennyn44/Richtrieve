@@ -1,13 +1,12 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
-import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
-import '../../../../core/constants/api_constants.dart';
 import '../../../../core/error/exceptions.dart';
-import '../../../../core/network/api_client.dart';
 import '../../../../shared/models/user_model.dart';
 import '../models/auth_response.dart';
 
@@ -15,10 +14,7 @@ class PkcePair {
   final String codeVerifier;
   final String codeChallenge;
 
-  const PkcePair({
-    required this.codeVerifier,
-    required this.codeChallenge,
-  });
+  const PkcePair({required this.codeVerifier, required this.codeChallenge});
 
   factory PkcePair.generate() {
     final random = Random.secure();
@@ -28,16 +24,6 @@ class PkcePair {
     final challenge = base64UrlEncode(digest.bytes).replaceAll('=', '');
     return PkcePair(codeVerifier: verifier, codeChallenge: challenge);
   }
-}
-
-class RegistrationResult {
-  final AuthResponse? session;
-  final bool requireEmailVerification;
-
-  const RegistrationResult({
-    this.session,
-    this.requireEmailVerification = false,
-  });
 }
 
 abstract class AuthRepository {
@@ -50,6 +36,8 @@ abstract class AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? username,
+    String? studentId,
   });
 
   Future<AuthResponse> verifyEmail({
@@ -69,15 +57,155 @@ abstract class AuthRepository {
     required String codeVerifier,
   });
 
+  Future<AuthResponse> signInWithGoogle();
+
+  Future<UserModel?> getCurrentUser();
+
+  Stream<UserModel?> authStateChanges();
+
   Future<void> logout();
 }
 
-class InsForgeAuthRepository implements AuthRepository {
-  final ApiClient _client;
+class RegistrationResult {
+  final AuthResponse? session;
+  final bool requireEmailVerification;
 
-  InsForgeAuthRepository(this._client);
+  const RegistrationResult({
+    this.session,
+    this.requireEmailVerification = false,
+  });
+}
 
-  String get _clientType => kIsWeb ? 'web' : 'mobile';
+class FirebaseAuthRepository implements AuthRepository {
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
+
+  FirebaseAuthRepository({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+  }) : _auth = auth ?? FirebaseAuth.instance,
+       _firestore = firestore ?? FirebaseFirestore.instance;
+
+  CollectionReference<Map<String, dynamic>> get _users =>
+      _firestore.collection('users');
+
+  AppException _mapAuthError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return AppException('Invalid email/username or password.');
+      case 'invalid-email':
+        return AppException('Please enter a valid email address.');
+      case 'email-already-in-use':
+        return AppException('An account already exists with that email.');
+      case 'weak-password':
+        return AppException('Password must be at least 6 characters.');
+      case 'too-many-requests':
+        return AppException('Too many attempts. Please try again shortly.');
+      case 'popup-closed-by-user':
+      case 'cancelled-popup-request':
+        return AppException('Google Sign-In was cancelled.');
+      default:
+        return AppException(e.message ?? 'Authentication failed.');
+    }
+  }
+
+  Future<String> _resolveEmail(String identifier) async {
+    final trimmed = identifier.trim();
+    if (trimmed.contains('@')) return trimmed;
+
+    final byLower = await _users
+        .where('usernameLower', isEqualTo: trimmed.toLowerCase())
+        .limit(1)
+        .get();
+    if (byLower.docs.isNotEmpty) {
+      final email = byLower.docs.first.data()['email'] as String?;
+      if (email != null && email.isNotEmpty) return email;
+    }
+
+    final byExact = await _users
+        .where('username', isEqualTo: trimmed)
+        .limit(1)
+        .get();
+    if (byExact.docs.isNotEmpty) {
+      final email = byExact.docs.first.data()['email'] as String?;
+      if (email != null && email.isNotEmpty) return email;
+    }
+
+    throw AppException('No account found for username "$trimmed".');
+  }
+
+  Future<UserModel> _syncUserDoc(
+    User firebaseUser, {
+    String? nameOverride,
+    String? username,
+    String? studentId,
+  }) async {
+    final docRef = _users.doc(firebaseUser.uid);
+    Map<String, dynamic>? existingData;
+    var docExists = false;
+    try {
+      final existing = await docRef.get();
+      docExists = existing.exists;
+      existingData = existing.data();
+    } catch (_) {
+      // Firestore may be unavailable or restricted; fall back to FirebaseAuth data.
+    }
+
+    final resolvedName = (nameOverride?.trim().isNotEmpty ?? false)
+        ? nameOverride!.trim()
+        : (existingData?['name'] as String?) ??
+              (firebaseUser.displayName?.trim().isNotEmpty == true
+                  ? firebaseUser.displayName!.trim()
+                  : (firebaseUser.email?.split('@').first ?? 'Campus Student'));
+    final resolvedEmail =
+        firebaseUser.email ?? (existingData?['email'] as String? ?? '');
+    final resolvedUsername = (username?.trim().isNotEmpty ?? false)
+        ? username!.trim()
+        : existingData?['username'] as String?;
+    final resolvedStudentId = (studentId?.trim().isNotEmpty ?? false)
+        ? studentId!.trim()
+        : existingData?['studentId'] as String?;
+
+    final payload = <String, dynamic>{
+      'id': firebaseUser.uid,
+      'name': resolvedName,
+      'email': resolvedEmail,
+      if (resolvedUsername != null && resolvedUsername.isNotEmpty) ...{
+        'username': resolvedUsername,
+        'usernameLower': resolvedUsername.toLowerCase(),
+      },
+      if (resolvedStudentId != null && resolvedStudentId.isNotEmpty)
+        'studentId': resolvedStudentId,
+      if (firebaseUser.photoURL != null) 'avatarUrl': firebaseUser.photoURL,
+      if (!docExists) ...{
+        'itemsReportedCount': 0,
+        'itemsFoundCount': 0,
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    try {
+      await docRef.set(payload, SetOptions(merge: true));
+    } catch (_) {
+      // Allow Firebase Auth session to succeed even if Firestore rules/db
+      // are not yet provisioned for client writes.
+    }
+
+    return UserModel(
+      id: firebaseUser.uid,
+      name: resolvedName,
+      email: resolvedEmail,
+      username: resolvedUsername,
+      studentId: resolvedStudentId,
+      avatarUrl:
+          firebaseUser.photoURL ?? existingData?['avatarUrl'] as String?,
+      itemsReportedCount: existingData?['itemsReportedCount'] as int? ?? 0,
+      itemsFoundCount: existingData?['itemsFoundCount'] as int? ?? 0,
+    );
+  }
 
   @override
   Future<AuthResponse> login({
@@ -85,20 +213,20 @@ class InsForgeAuthRepository implements AuthRepository {
     required String password,
   }) async {
     try {
-      final response = await _client.post<Map<String, dynamic>>(
-        ApiConstants.login,
-        queryParameters: {'client_type': _clientType},
-        data: {
-          'method': 'password',
-          'email': identifier,
-          'password': password,
-        },
+      final email = await _resolveEmail(identifier);
+      final credential = await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
       );
-      final auth = _parseAuthResponse(response.data ?? const {});
-      _client.setAccessToken(auth.token);
-      return auth;
-    } on DioException catch (e) {
-      throw _unwrapException(e);
+      final firebaseUser = credential.user;
+      if (firebaseUser == null) {
+        throw AppException('Unable to sign in. Please try again.');
+      }
+      final token = await firebaseUser.getIdToken() ?? '';
+      final userModel = await _syncUserDoc(firebaseUser);
+      return AuthResponse(token: token, user: userModel);
+    } on FirebaseAuthException catch (e) {
+      throw _mapAuthError(e);
     }
   }
 
@@ -107,33 +235,50 @@ class InsForgeAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? username,
+    String? studentId,
   }) async {
     try {
-      final response = await _client.post<Map<String, dynamic>>(
-        ApiConstants.register,
-        queryParameters: {'client_type': _clientType},
-        data: {
-          'name': name,
-          'email': email,
-          'password': password,
-        },
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password,
       );
-      final data = response.data ?? const {};
-      final requireVerification = data['requireEmailVerification'] == true;
-      final accessToken = data['accessToken'] as String?;
-      if (accessToken == null || accessToken.isEmpty) {
-        return RegistrationResult(
-          requireEmailVerification: requireVerification,
-        );
+      final firebaseUser = credential.user;
+      if (firebaseUser == null) {
+        throw AppException('Unable to create account. Please try again.');
       }
-      final auth = _parseAuthResponse(data);
-      _client.setAccessToken(auth.token);
-      return RegistrationResult(
-        session: auth,
-        requireEmailVerification: requireVerification,
+      await firebaseUser.updateDisplayName(name.trim());
+      final token = await firebaseUser.getIdToken() ?? '';
+      final userModel = await _syncUserDoc(
+        firebaseUser,
+        nameOverride: name,
+        username: username,
+        studentId: studentId,
       );
-    } on DioException catch (e) {
-      throw _unwrapException(e);
+      return RegistrationResult(
+        session: AuthResponse(token: token, user: userModel),
+      );
+    } on FirebaseAuthException catch (e) {
+      throw _mapAuthError(e);
+    }
+  }
+
+  @override
+  Future<AuthResponse> signInWithGoogle() async {
+    try {
+      final provider = GoogleAuthProvider();
+      final credential = kIsWeb
+          ? await _auth.signInWithPopup(provider)
+          : await _auth.signInWithProvider(provider);
+      final firebaseUser = credential.user;
+      if (firebaseUser == null) {
+        throw AppException('Google Sign-In did not return a user.');
+      }
+      final token = await firebaseUser.getIdToken() ?? '';
+      final userModel = await _syncUserDoc(firebaseUser);
+      return AuthResponse(token: token, user: userModel);
+    } on FirebaseAuthException catch (e) {
+      throw _mapAuthError(e);
     }
   }
 
@@ -142,33 +287,20 @@ class InsForgeAuthRepository implements AuthRepository {
     required String email,
     required String code,
   }) async {
-    try {
-      final response = await _client.post<Map<String, dynamic>>(
-        ApiConstants.verifyEmail,
-        queryParameters: {'client_type': _clientType},
-        data: {
-          'email': email,
-          'otp': code,
-        },
-      );
-      final auth = _parseAuthResponse(response.data ?? const {});
-      _client.setAccessToken(auth.token);
-      return auth;
-    } on DioException catch (e) {
-      throw _unwrapException(e);
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw AppException('Sign in first to verify your email.');
     }
+    await user.reload();
+    final refreshed = _auth.currentUser ?? user;
+    final token = await refreshed.getIdToken() ?? '';
+    final model = await _syncUserDoc(refreshed);
+    return AuthResponse(token: token, user: model);
   }
 
   @override
   Future<void> resendVerificationCode({required String email}) async {
-    try {
-      await _client.post<Map<String, dynamic>>(
-        ApiConstants.sendVerification,
-        data: {'email': email},
-      );
-    } on DioException catch (e) {
-      throw _unwrapException(e);
-    }
+    await _auth.currentUser?.sendEmailVerification();
   }
 
   @override
@@ -176,23 +308,7 @@ class InsForgeAuthRepository implements AuthRepository {
     required String redirectUri,
     required String codeChallenge,
   }) async {
-    try {
-      final response = await _client.get<Map<String, dynamic>>(
-        ApiConstants.googleOAuth,
-        queryParameters: {
-          'redirect_uri': redirectUri,
-          'code_challenge': codeChallenge,
-          'prompt': 'select_account',
-        },
-      );
-      final authUrl = response.data?['authUrl'] as String?;
-      if (authUrl == null || authUrl.isEmpty) {
-        throw const ServerException('Missing authUrl from InsForge OAuth');
-      }
-      return authUrl;
-    } on DioException catch (e) {
-      throw _unwrapException(e);
-    }
+    return '';
   }
 
   @override
@@ -200,64 +316,27 @@ class InsForgeAuthRepository implements AuthRepository {
     required String code,
     required String codeVerifier,
   }) async {
-    try {
-      final response = await _client.post<Map<String, dynamic>>(
-        ApiConstants.oauthExchange,
-        queryParameters: {'client_type': _clientType},
-        data: {
-          'code': code,
-          'code_verifier': codeVerifier,
-        },
-      );
-      final auth = _parseAuthResponse(response.data ?? const {});
-      _client.setAccessToken(auth.token);
-      return auth;
-    } on DioException catch (e) {
-      throw _unwrapException(e);
-    }
+    return signInWithGoogle();
+  }
+
+  @override
+  Future<UserModel?> getCurrentUser() async {
+    final user = _auth.currentUser;
+    if (user == null) return null;
+    return _syncUserDoc(user);
+  }
+
+  @override
+  Stream<UserModel?> authStateChanges() {
+    return _auth.authStateChanges().asyncMap((firebaseUser) async {
+      if (firebaseUser == null) return null;
+      return _syncUserDoc(firebaseUser);
+    });
   }
 
   @override
   Future<void> logout() async {
-    try {
-      await _client.post<void>(ApiConstants.logout);
-    } on DioException {
-      // Clear local token even if server logout fails.
-    } finally {
-      _client.setAccessToken(null);
-    }
-  }
-
-  AuthResponse _parseAuthResponse(Map<String, dynamic> data) {
-    final token = (data['accessToken'] ?? data['token']) as String?;
-    final rawUser = data['user'] as Map<String, dynamic>?;
-    if (token == null || rawUser == null) {
-      throw const ServerException('Invalid authentication response from server');
-    }
-    final profile = rawUser['profile'] as Map<String, dynamic>?;
-    final email = (rawUser['email'] as String?) ?? '';
-    final name = (profile?['name'] as String?) ??
-        (rawUser['name'] as String?) ??
-        (email.contains('@') ? email.split('@').first : 'User');
-    final avatarUrl =
-        (profile?['avatar_url'] as String?) ?? (rawUser['avatarUrl'] as String?);
-
-    return AuthResponse(
-      token: token,
-      user: UserModel(
-        id: (rawUser['id'] as String?) ?? '',
-        name: name,
-        email: email,
-        avatarUrl: avatarUrl,
-      ),
-    );
-  }
-
-  AppException _unwrapException(DioException e) {
-    if (e.error is AppException) {
-      return e.error! as AppException;
-    }
-    return AppException(e.message ?? 'Authentication failed');
+    await _auth.signOut();
   }
 }
 
@@ -285,12 +364,20 @@ class FakeAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
+    String? username,
+    String? studentId,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     return RegistrationResult(
       session: AuthResponse(
         token: 'fake_jwt_token',
-        user: UserModel(id: 'user_2', name: name, email: email),
+        user: UserModel(
+          id: 'user_2',
+          name: name,
+          email: email,
+          username: username,
+          studentId: studentId,
+        ),
       ),
     );
   }
@@ -338,6 +425,24 @@ class FakeAuthRepository implements AuthRepository {
       ),
     );
   }
+
+  @override
+  Future<AuthResponse> signInWithGoogle() async {
+    return const AuthResponse(
+      token: 'fake_google_jwt_token',
+      user: UserModel(
+        id: 'user_google',
+        name: 'Google User',
+        email: 'user@gmail.com',
+      ),
+    );
+  }
+
+  @override
+  Future<UserModel?> getCurrentUser() async => null;
+
+  @override
+  Stream<UserModel?> authStateChanges() => const Stream.empty();
 
   @override
   Future<void> logout() async {

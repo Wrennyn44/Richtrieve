@@ -88,7 +88,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (ref.read(authProvider).isLoading) return;
     await ref.read(authProvider.notifier).signInWithGoogle();
     if (!mounted) return;
-    final error = ref.read(authProvider).error;
+    final authState = ref.read(authProvider);
+    if (authState.isAuthenticated) {
+      context.go('/');
+      return;
+    }
+    final error = authState.error;
     if (error != null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()

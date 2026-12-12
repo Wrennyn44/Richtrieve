@@ -65,8 +65,7 @@ app.*.symbols
 # Obfuscation
 app.*.map.json
 
-# InsForge & AI agent skills
-.insforge
+# AI agent skills
 .agent
 .agents
 .augment

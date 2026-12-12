@@ -8,9 +8,9 @@ import '../../../../shared/widgets/primary_button.dart';
 import '../../data/models/item_model.dart';
 import '../state/feed_provider.dart';
 
-final itemDetailProvider = FutureProvider.family<ItemModel, String>((ref, id) {
+final itemDetailProvider = StreamProvider.family<ItemModel, String>((ref, id) {
   final repo = ref.watch(itemRepositoryProvider);
-  return repo.getItemById(id);
+  return repo.watchItemById(id);
 });
 
 class ItemDetailScreen extends ConsumerWidget {

@@ -1,6 +1,6 @@
 import 'package:web/web.dart' as web;
 
-const _verifierKey = 'insforge_pkce_verifier';
+const _verifierKey = 'oauth_pkce_verifier';
 
 String getOAuthRedirectUri() => '${Uri.base.origin}/login';
 
@@ -21,7 +21,7 @@ bool launchOAuthUrl(String authUrl) {
   return true;
 }
 
-String? readOAuthCodeFromUrl() => Uri.base.queryParameters['insforge_code'];
+String? readOAuthCodeFromUrl() => Uri.base.queryParameters['oauth_code'];
 
 String? readOAuthErrorFromUrl() {
   final params = Uri.base.queryParameters;
