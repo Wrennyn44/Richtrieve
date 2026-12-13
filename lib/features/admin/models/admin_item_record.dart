@@ -8,6 +8,7 @@ class AdminItemRecord {
     required this.identityStatus,
     required this.studentIdName,
     required this.studentIdImageUrl,
+    required this.studentIdImageKey,
     required this.reporterEmail,
     required this.approvalStatus,
   });
@@ -16,6 +17,7 @@ class AdminItemRecord {
   final String identityStatus;
   final String studentIdName;
   final String? studentIdImageUrl;
+  final String? studentIdImageKey;
   final String reporterEmail;
   final String approvalStatus;
 
@@ -38,6 +40,9 @@ class AdminItemRecord {
       studentIdImageUrl:
           identity['studentIdImageUrl'] as String? ??
           data['student_id_image_url'] as String?,
+      studentIdImageKey:
+          identity['studentIdImageKey'] as String? ??
+          data['student_id_image_key'] as String?,
       reporterEmail: _string(identity['email'] ?? data['gmail_address'], ''),
       approvalStatus: _string(data['approvalStatus'], 'pending'),
     );

@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_app/features/submission/data/repositories/upload_repository.dart';
+import 'package:my_app/features/submission/data/services/r2_storage_api.dart';
 import 'package:my_app/features/submission/presentation/screens/submit_screen.dart';
 import 'package:my_app/features/submission/presentation/state/submission_provider.dart';
 
@@ -46,7 +48,10 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
-        const ProviderScope(
+        ProviderScope(
+          overrides: [
+            uploadRepositoryProvider.overrideWithValue(_TestUploadRepository()),
+          ],
           child: MaterialApp(home: SubmissionWizardScreen(isLostItem: true)),
         ),
       );
@@ -64,9 +69,42 @@ void main() {
   }
 }
 
-class _DelayedSubmitRepository extends FakeUploadRepository {
+class _TestUploadRepository implements UploadRepository {
+  @override
+  Future<UploadedAsset> uploadImage(
+    String filePath, {
+    Uint8List? bytes,
+    String? fileName,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<UploadedAsset> uploadStudentId({
+    required String filePath,
+    Uint8List? bytes,
+    required String fileName,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<void> submitItem(Map<String, dynamic> record) async {}
+}
+
+class _DelayedSubmitRepository implements UploadRepository {
   final Completer<void> completer = Completer<void>();
   int submissionCount = 0;
+
+  @override
+  Future<UploadedAsset> uploadImage(
+    String filePath, {
+    Uint8List? bytes,
+    String? fileName,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<UploadedAsset> uploadStudentId({
+    required String filePath,
+    Uint8List? bytes,
+    required String fileName,
+  }) => throw UnimplementedError();
 
   @override
   Future<void> submitItem(Map<String, dynamic> record) {

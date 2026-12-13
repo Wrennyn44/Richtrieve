@@ -48,6 +48,7 @@ class _SubmissionWizardScreenState
   // Form Data
   final ImagePicker _imagePicker = ImagePicker();
   String? _imagePath;
+  String? _imageFileName;
   Uint8List? _imageBytes;
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descController = TextEditingController();
@@ -159,6 +160,7 @@ class _SubmissionWizardScreenState
       }
       setState(() {
         _imagePath = image.path;
+        _imageFileName = image.name;
         _imageBytes = bytes;
       });
     } on PlatformException catch (error) {
@@ -251,6 +253,7 @@ class _SubmissionWizardScreenState
           location: _locationController.text,
           imagePath: _imagePath,
           itemImageBytes: _imageBytes,
+          itemImageFileName: _imageFileName,
           fullName: _fullNameController.text.trim(),
           gmailAddress: _gmailController.text.trim(),
           studentIdName: _studentIdNameController.text.trim(),

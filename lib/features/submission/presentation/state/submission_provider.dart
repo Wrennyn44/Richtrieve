@@ -1,15 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/repositories/upload_repository.dart';
 
 final uploadRepositoryProvider = Provider<UploadRepository>((ref) {
-  if (Firebase.apps.isEmpty) {
-    return FakeUploadRepository();
-  }
-  return FirebaseUploadRepository();
+  return CloudflareUploadRepository();
 });
 
 class SubmissionState {
@@ -49,6 +45,7 @@ class SubmissionNotifier extends StateNotifier<SubmissionState> {
     required String location,
     String? imagePath,
     Uint8List? itemImageBytes,
+    String? itemImageFileName,
     required String fullName,
     required String gmailAddress,
     required String studentIdName,
@@ -67,10 +64,10 @@ class SubmissionNotifier extends StateNotifier<SubmissionState> {
         final uploaded = await _uploadRepository.uploadImage(
           imagePath ?? 'item_photo.jpg',
           bytes: itemImageBytes,
+          fileName: itemImageFileName,
         );
-        final parts = uploaded.split('|');
-        itemImageUrl = parts.first;
-        if (parts.length > 1) itemImageKey = parts.last;
+        itemImageUrl = uploaded.publicUrl;
+        itemImageKey = uploaded.key;
       }
 
       String? studentIdUrl;
@@ -81,9 +78,8 @@ class SubmissionNotifier extends StateNotifier<SubmissionState> {
           bytes: studentIdBytes,
           fileName: studentIdFileName ?? 'student-id.jpg',
         );
-        final parts = uploaded.split('|');
-        studentIdUrl = parts.first;
-        if (parts.length > 1) studentIdKey = parts.last;
+        studentIdUrl = uploaded.publicUrl;
+        studentIdKey = uploaded.key;
       }
 
       await _uploadRepository.submitItem({
@@ -109,10 +105,7 @@ class SubmissionNotifier extends StateNotifier<SubmissionState> {
       state = state.copyWith(isSubmitting: false, error: e.toString());
     } finally {
       if (state.isSubmitting) {
-        state = state.copyWith(
-          isSubmitting: false,
-          error: state.error,
-        );
+        state = state.copyWith(isSubmitting: false, error: state.error);
       }
     }
   }

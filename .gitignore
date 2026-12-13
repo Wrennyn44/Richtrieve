@@ -62,6 +62,13 @@ profile
 *.pyc
 *sync/
 
+# Local Neon context and service credentials
+.neon
+.env
+.env.*
+!.env.example
+node_modules/
+
 # Symbolication
 app.*.symbols
 
@@ -81,3 +88,4 @@ app.*.map.json
 .roo
 .trae
 .windsurf
+node_modules/

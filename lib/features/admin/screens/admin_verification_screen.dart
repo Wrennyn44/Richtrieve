@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../submission/data/services/r2_storage_api.dart';
 import '../models/admin_item_record.dart';
 import '../services/admin_service.dart';
 import '../widgets/admin_common.dart';
@@ -63,7 +64,10 @@ class _VerificationCard extends ConsumerWidget {
     return AdminPanelCard(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final image = _StudentIdPreview(url: record.studentIdImageUrl);
+          final image = _StudentIdPreview(
+            url: record.studentIdImageUrl,
+            storageKey: record.studentIdImageKey,
+          );
           final details = _VerificationDetails(record: record);
           if (constraints.maxWidth < 650) {
             return Column(
@@ -138,15 +142,42 @@ class _DetailText extends StatelessWidget {
   );
 }
 
-class _StudentIdPreview extends StatelessWidget {
-  const _StudentIdPreview({required this.url});
+class _StudentIdPreview extends ConsumerWidget {
+  const _StudentIdPreview({required this.url, required this.storageKey});
 
   final String? url;
+  final String? storageKey;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (storageKey?.startsWith('student-ids/') == true) {
+      final download = ref.watch(privateImageUrlProvider(storageKey!));
+      return download.when(
+        loading: () => const SizedBox(
+          height: 150,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+        error: (_, _) => const SizedBox(
+          height: 150,
+          child: Center(child: Text('Student ID image could not be loaded')),
+        ),
+        data: (signedUrl) => _image(
+          context,
+          signedUrl,
+          onRetry: () => ref.invalidate(privateImageUrlProvider(storageKey!)),
+        ),
+      );
+    }
+    return _image(context, url);
+  }
+
+  Widget _image(
+    BuildContext context,
+    String? imageUrl, {
+    VoidCallback? onRetry,
+  }) {
     return InkWell(
-      onTap: url == null ? null : () => _showPreview(context, url!),
+      onTap: imageUrl == null ? null : () => _showPreview(context, imageUrl),
       borderRadius: BorderRadius.circular(12),
       child: Container(
         height: 150,
@@ -155,13 +186,18 @@ class _StudentIdPreview extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
         ),
         clipBehavior: Clip.antiAlias,
-        child: url == null
+        child: imageUrl == null
             ? const Center(child: Text('No student ID image provided'))
             : Image.network(
-                url!,
+                imageUrl,
                 fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Center(
-                  child: Text('Student ID image could not be loaded'),
+                errorBuilder: (_, _, _) => Center(
+                  child: onRetry == null
+                      ? const Text('Student ID image could not be loaded')
+                      : TextButton(
+                          onPressed: onRetry,
+                          child: const Text('Image unavailable. Retry'),
+                        ),
                 ),
                 loadingBuilder: (context, child, progress) => progress == null
                     ? child
