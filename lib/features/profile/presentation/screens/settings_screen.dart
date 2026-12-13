@@ -32,7 +32,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final authState = ref.watch(authProvider);
     final itemsAsync = ref.watch(feedItemsProvider);
     final themeMode = ref.watch(themeModeProvider);
-    final isDark = themeMode == ThemeMode.dark ||
+    final isDark =
+        themeMode == ThemeMode.dark ||
         (themeMode == ThemeMode.system &&
             MediaQuery.platformBrightnessOf(context) == Brightness.dark);
 
@@ -42,7 +43,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ? items.where((item) => item.userId == user.id).length
         : 0;
     final resolvedCount = user != null
-        ? items.where((item) => item.userId == user.id && item.isResolved).length
+        ? items
+              .where((item) => item.userId == user.id && item.isResolved)
+              .length
         : 0;
 
     final fullName = (user?.name.trim().isNotEmpty ?? false)
@@ -50,8 +53,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         : 'Campus Student';
     final nameParts = fullName.split(RegExp(r'\s+'));
     final firstName = nameParts.isNotEmpty ? nameParts.first : '—';
-    final lastName =
-        nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '—';
+    final lastName = nameParts.length > 1
+        ? nameParts.sublist(1).join(' ')
+        : '—';
     final email = (user?.email.trim().isNotEmpty ?? false)
         ? user!.email.trim()
         : '—';
@@ -90,8 +94,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               borderRadius: BorderRadius.circular(12),
                               hoverShadow: [
                                 BoxShadow(
-                                  color: colorScheme.primary
-                                      .withValues(alpha: 0.28),
+                                  color: colorScheme.primary.withValues(
+                                    alpha: 0.28,
+                                  ),
                                   blurRadius: 14,
                                   offset: const Offset(0, 6),
                                 ),
@@ -242,8 +247,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             MenuRow(
                               icon: Icons.check_circle_outline_rounded,
                               iconColor: AppTokens.found,
-                              iconBackground:
-                                  AppTokens.found.withValues(alpha: 0.14),
+                              iconBackground: AppTokens.found.withValues(
+                                alpha: 0.14,
+                              ),
                               label: 'Resolved items',
                               onTap: () => context.go('/pending'),
                             ),
@@ -255,9 +261,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         borderRadius: BorderRadius.circular(16),
                         hoverColor: AppTokens.danger.withValues(alpha: 0.08),
                         onTap: () async {
-                          await ref.read(authProvider.notifier).logout();
-                          if (!context.mounted) return;
-                          context.go('/login');
+                          try {
+                            await ref.read(authProvider.notifier).logout();
+                            if (!context.mounted) return;
+                            context.go('/login');
+                          } catch (_) {
+                            if (!context.mounted) return;
+                            final message =
+                                ref.read(authProvider).error ??
+                                'Unable to log out. Please try again.';
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(message),
+                                  backgroundColor: AppTokens.danger,
+                                ),
+                              );
+                          }
                         },
                         child: Container(
                           height: 52,

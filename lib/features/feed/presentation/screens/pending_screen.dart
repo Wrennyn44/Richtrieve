@@ -90,7 +90,7 @@ class PendingScreen extends ConsumerWidget {
                   title: 'Couldn’t load pending reports',
                   subtitle: 'Check your connection and try again.',
                   action: TextButton.icon(
-                    onPressed: () => ref.invalidate(pendingItemsProvider),
+                    onPressed: () => ref.invalidate(allItemsStreamProvider),
                     icon: const Icon(Icons.refresh_rounded),
                     label: const Text('Try again'),
                   ),

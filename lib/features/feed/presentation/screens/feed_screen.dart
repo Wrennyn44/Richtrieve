@@ -186,7 +186,7 @@ class FeedScreen extends ConsumerWidget {
                 }
                 return RefreshIndicator(
                   onRefresh: () async {
-                    final _ = await ref.refresh(feedItemsProvider.future);
+                    final _ = await ref.refresh(allItemsStreamProvider.future);
                   },
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),

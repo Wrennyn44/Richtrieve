@@ -22,12 +22,14 @@ class AuthState {
   final UserModel? user;
   final String? error;
   final String? infoMessage;
+  final bool profileSyncPending;
 
   const AuthState({
     this.isLoading = false,
     this.user,
     this.error,
     this.infoMessage,
+    this.profileSyncPending = false,
   });
 
   bool get isAuthenticated => user != null;
@@ -37,12 +39,14 @@ class AuthState {
     UserModel? user,
     String? error,
     String? infoMessage,
+    bool? profileSyncPending,
   }) {
     return AuthState(
       isLoading: isLoading ?? this.isLoading,
       user: user ?? this.user,
       error: error,
       infoMessage: infoMessage,
+      profileSyncPending: profileSyncPending ?? this.profileSyncPending,
     );
   }
 }
@@ -61,8 +65,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
         return;
       }
       final hydrated = await _hydrateUserMeta(user);
+      final profileSyncPending = await _retryPendingProfileSync(hydrated);
       if (state.isLoading) return;
-      state = state.copyWith(user: hydrated, error: state.error);
+      state = state.copyWith(
+        user: hydrated,
+        profileSyncPending: profileSyncPending,
+        infoMessage: profileSyncPending
+            ? 'Your profile is still waiting to sync. We will retry when you '
+                  'sign in again.'
+            : null,
+        error: state.error,
+      );
     });
   }
 
@@ -102,6 +115,41 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (_) {}
   }
 
+  String _profileSyncKey(String email) =>
+      'profile_sync_pending_${email.trim().toLowerCase()}';
+
+  Future<void> _setProfileSyncPending(String email, bool pending) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = _profileSyncKey(email);
+      if (pending) {
+        await prefs.setBool(key, true);
+      } else {
+        await prefs.remove(key);
+      }
+    } catch (_) {}
+  }
+
+  Future<bool> _hasPendingProfileSync(String email) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_profileSyncKey(email)) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _retryPendingProfileSync(UserModel user) async {
+    if (!await _hasPendingProfileSync(user.email)) return false;
+    try {
+      await _repository.syncUserProfile(user);
+      await _setProfileSyncPending(user.email, false);
+      return false;
+    } catch (_) {
+      return true;
+    }
+  }
+
   Future<UserModel> _hydrateUserMeta(UserModel user) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -124,6 +172,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> login(String identifier, String password) async {
+    if (state.isLoading) return;
     state = state.copyWith(isLoading: true, error: null, infoMessage: null);
     try {
       final response = await _repository.login(
@@ -131,9 +180,51 @@ class AuthNotifier extends StateNotifier<AuthState> {
         password: password,
       );
       final user = await _hydrateUserMeta(response.user);
-      state = state.copyWith(isLoading: false, user: user);
+      final profileSyncPending = await _retryPendingProfileSync(user);
+      state = state.copyWith(
+        isLoading: false,
+        user: user,
+        profileSyncPending: profileSyncPending,
+        infoMessage: profileSyncPending
+            ? 'You are signed in, but your profile is still waiting to sync. '
+                  'Please try signing in again later.'
+            : null,
+      );
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _formatError(e));
+    } finally {
+      if (state.isLoading) {
+        state = state.copyWith(
+          isLoading: false,
+          error: state.error,
+          infoMessage: state.infoMessage,
+        );
+      }
+    }
+  }
+
+  Future<bool> sendPasswordResetEmail({required String email}) async {
+    if (state.isLoading) return false;
+    state = state.copyWith(isLoading: true, error: null, infoMessage: null);
+    try {
+      await _repository.sendPasswordResetEmail(email: email);
+      state = state.copyWith(
+        infoMessage:
+            'If an account exists for this email, a password reset link '
+            'has been sent.',
+      );
+      return true;
+    } catch (e) {
+      state = state.copyWith(error: _formatError(e));
+      return false;
+    } finally {
+      if (state.isLoading) {
+        state = state.copyWith(
+          isLoading: false,
+          error: state.error,
+          infoMessage: state.infoMessage,
+        );
+      }
     }
   }
 
@@ -144,13 +235,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String? username,
     String? studentId,
   }) async {
+    if (state.isLoading) return;
     state = state.copyWith(isLoading: true, error: null, infoMessage: null);
     try {
-      await _saveUserMeta(
-        email: email,
-        username: username,
-        studentId: studentId,
-      );
       final result = await _repository.register(
         name: name,
         email: email,
@@ -160,12 +247,26 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       if (result.session != null) {
         final user = await _hydrateUserMeta(result.session!.user);
-        state = state.copyWith(isLoading: false, user: user);
+        await _saveUserMeta(
+          email: email,
+          username: username,
+          studentId: studentId,
+        );
+        await _setProfileSyncPending(email, result.profileSyncPending);
+        state = state.copyWith(
+          isLoading: false,
+          user: user,
+          profileSyncPending: result.profileSyncPending,
+          infoMessage: result.profileSyncPending
+              ? 'Your account was created, but its profile could not be saved. '
+                    'We will retry when you sign in again.'
+              : 'Your account was created successfully.',
+        );
       } else {
         state = state.copyWith(
           isLoading: false,
           infoMessage:
-              'Account created! Enter the 6-digit code sent to your email.',
+              'Account created! Open the verification link sent to your email.',
         );
       }
     } catch (e) {
@@ -174,8 +275,27 @@ class AuthNotifier extends StateNotifier<AuthState> {
         if (currentUser != null &&
             currentUser.email.trim().toLowerCase() ==
                 email.trim().toLowerCase()) {
-          final user = await _hydrateUserMeta(currentUser);
-          state = state.copyWith(isLoading: false, user: user);
+          final user = await _hydrateUserMeta(
+            currentUser.copyWith(
+              name: name.trim(),
+              username: username?.trim(),
+              studentId: studentId?.trim(),
+            ),
+          );
+          await _saveUserMeta(
+            email: email,
+            username: username,
+            studentId: studentId,
+          );
+          await _setProfileSyncPending(email, true);
+          state = state.copyWith(
+            isLoading: false,
+            user: user,
+            profileSyncPending: true,
+            infoMessage:
+                'Your account was created, but its profile could not be '
+                'confirmed. We will retry when you sign in again.',
+          );
           return;
         }
       } catch (recoveryError) {
@@ -188,41 +308,65 @@ class AuthNotifier extends StateNotifier<AuthState> {
         return;
       }
       state = state.copyWith(isLoading: false, error: _formatError(e));
+    } finally {
+      if (state.isLoading) {
+        state = state.copyWith(
+          isLoading: false,
+          error: state.error,
+          infoMessage: state.infoMessage,
+        );
+      }
     }
   }
 
-  Future<bool> verifyEmail({
-    required String email,
-    required String code,
-  }) async {
+  Future<bool> verifyEmail({required String email}) async {
+    if (state.isLoading) return false;
     state = state.copyWith(isLoading: true, error: null, infoMessage: null);
     try {
-      final response = await _repository.verifyEmail(email: email, code: code);
+      final response = await _repository.verifyEmail(email: email);
       final user = await _hydrateUserMeta(response.user);
       state = state.copyWith(isLoading: false, user: user);
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _formatError(e));
       return false;
+    } finally {
+      if (state.isLoading) {
+        state = state.copyWith(
+          isLoading: false,
+          error: state.error,
+          infoMessage: state.infoMessage,
+        );
+      }
     }
   }
 
-  Future<bool> resendVerificationCode({required String email}) async {
+  Future<bool> resendVerificationEmail({required String email}) async {
+    if (state.isLoading) return false;
     state = state.copyWith(isLoading: true, error: null, infoMessage: null);
     try {
-      await _repository.resendVerificationCode(email: email);
+      await _repository.resendVerificationEmail(email: email);
       state = state.copyWith(
         isLoading: false,
-        infoMessage: 'Verification code sent to $email.',
+        infoMessage: 'Verification link sent to $email.',
       );
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _formatError(e));
       return false;
+    } finally {
+      if (state.isLoading) {
+        state = state.copyWith(
+          isLoading: false,
+          error: state.error,
+          infoMessage: state.infoMessage,
+        );
+      }
     }
   }
 
   Future<void> signInWithGoogle() async {
+    if (state.isLoading) return;
     state = state.copyWith(isLoading: true, error: null, infoMessage: null);
     try {
       final response = await _repository.signInWithGoogle();
@@ -230,6 +374,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = state.copyWith(isLoading: false, user: user);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _formatError(e));
+    } finally {
+      if (state.isLoading) {
+        state = state.copyWith(
+          isLoading: false,
+          error: state.error,
+          infoMessage: state.infoMessage,
+        );
+      }
     }
   }
 
@@ -273,8 +425,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
-    await _repository.logout();
-    state = const AuthState();
+    try {
+      await _repository.logout();
+      state = const AuthState();
+    } catch (e) {
+      state = state.copyWith(error: _formatError(e));
+      rethrow;
+    }
   }
 }
 

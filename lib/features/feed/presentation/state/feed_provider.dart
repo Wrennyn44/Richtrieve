@@ -26,16 +26,21 @@ final allItemsStreamProvider = StreamProvider<List<ItemModel>>((ref) {
   return repository.watchItems();
 });
 
-final feedItemsProvider = StreamProvider<List<ItemModel>>((ref) async* {
-  final items = await ref.watch(allItemsStreamProvider.future);
+final feedItemsProvider = Provider<AsyncValue<List<ItemModel>>>((ref) {
   final type = ref.watch(selectedFeedTypeProvider);
   final category = ref.watch(selectedCategoryProvider);
   final query = ref.watch(feedSearchQueryProvider);
 
-  yield filterItems(items, type: type, category: category, query: query);
+  return ref
+      .watch(allItemsStreamProvider)
+      .whenData(
+        (items) =>
+            filterItems(items, type: type, category: category, query: query),
+      );
 });
 
-final pendingItemsProvider = StreamProvider<List<ItemModel>>((ref) async* {
-  final items = await ref.watch(allItemsStreamProvider.future);
-  yield items.where((item) => !item.isResolved).toList();
+final pendingItemsProvider = Provider<AsyncValue<List<ItemModel>>>((ref) {
+  return ref
+      .watch(allItemsStreamProvider)
+      .whenData((items) => items.where((item) => !item.isResolved).toList());
 });

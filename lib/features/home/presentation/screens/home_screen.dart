@@ -40,7 +40,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () async {
-            final _ = await ref.refresh(feedItemsProvider.future);
+            final _ = await ref.refresh(allItemsStreamProvider.future);
           },
           child: itemsAsync.when(
             loading: () => ListView.builder(
@@ -70,7 +70,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     title: 'Could not load reports',
                     subtitle: 'Check your connection and try again.',
                     action: TextButton.icon(
-                      onPressed: () => ref.invalidate(feedItemsProvider),
+                      onPressed: () => ref.invalidate(allItemsStreamProvider),
                       icon: const Icon(Icons.refresh_rounded),
                       label: const Text('Retry'),
                     ),
@@ -207,10 +207,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 onChanged: (value) =>
                     ref.read(selectedFeedTypeProvider.notifier).state = value,
                 options: const [
-                  FilterSegmentOption<ItemType?>(
-                    value: null,
-                    label: 'All',
-                  ),
+                  FilterSegmentOption<ItemType?>(value: null, label: 'All'),
                   FilterSegmentOption<ItemType?>(
                     value: ItemType.lost,
                     label: 'Lost',

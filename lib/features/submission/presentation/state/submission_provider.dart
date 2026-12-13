@@ -58,6 +58,7 @@ class SubmissionNotifier extends StateNotifier<SubmissionState> {
     double? latitude,
     double? longitude,
   }) async {
+    if (state.isSubmitting) return;
     state = const SubmissionState(isSubmitting: true);
     try {
       String? itemImageUrl;
@@ -106,6 +107,13 @@ class SubmissionNotifier extends StateNotifier<SubmissionState> {
       state = state.copyWith(isSubmitting: false, isSuccess: true);
     } catch (e) {
       state = state.copyWith(isSubmitting: false, error: e.toString());
+    } finally {
+      if (state.isSubmitting) {
+        state = state.copyWith(
+          isSubmitting: false,
+          error: state.error,
+        );
+      }
     }
   }
 

@@ -1,20 +1,14 @@
 import 'package:flutter/material.dart';
 
 class InfoRowData {
-  const InfoRowData({
-    required this.label,
-    required this.value,
-  });
+  const InfoRowData({required this.label, required this.value});
 
   final String label;
   final String value;
 }
 
 class InfoCard extends StatelessWidget {
-  const InfoCard({
-    super.key,
-    required this.rows,
-  });
+  const InfoCard({super.key, required this.rows});
 
   final List<InfoRowData> rows;
 
@@ -42,11 +36,7 @@ class InfoCard extends StatelessWidget {
 }
 
 class InfoRow extends StatefulWidget {
-  const InfoRow({
-    super.key,
-    required this.label,
-    required this.value,
-  });
+  const InfoRow({super.key, required this.label, required this.value});
 
   final String label;
   final String value;
@@ -79,17 +69,20 @@ class _InfoRowState extends State<InfoRow> {
             : Colors.transparent,
         child: Row(
           children: [
-            Text(
-              widget.label,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
+            SizedBox(
+              width: 82,
+              child: Text(
+                widget.label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 widget.value,
-                textAlign: TextAlign.right,
+                textAlign: TextAlign.left,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(

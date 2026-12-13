@@ -42,10 +42,13 @@ abstract class AuthRepository {
 
   Future<AuthResponse> verifyEmail({
     required String email,
-    required String code,
   });
 
-  Future<void> resendVerificationCode({required String email});
+  Future<void> resendVerificationEmail({required String email});
+
+  Future<void> sendPasswordResetEmail({required String email});
+
+  Future<void> syncUserProfile(UserModel user);
 
   Future<String> getGoogleAuthUrl({
     required String redirectUri,
@@ -69,10 +72,12 @@ abstract class AuthRepository {
 class RegistrationResult {
   final AuthResponse? session;
   final bool requireEmailVerification;
+  final bool profileSyncPending;
 
   const RegistrationResult({
     this.session,
     this.requireEmailVerification = false,
+    this.profileSyncPending = false,
   });
 }
 
@@ -146,7 +151,7 @@ class FirebaseAuthRepository implements AuthRepository {
     Map<String, dynamic>? existingData;
     var docExists = false;
     try {
-      final existing = await docRef.get();
+      final existing = await docRef.get().timeout(const Duration(seconds: 3));
       docExists = existing.exists;
       existingData = existing.data();
     } catch (_) {
@@ -188,7 +193,9 @@ class FirebaseAuthRepository implements AuthRepository {
     };
 
     try {
-      await docRef.set(payload, SetOptions(merge: true));
+      await docRef
+          .set(payload, SetOptions(merge: true))
+          .timeout(const Duration(seconds: 5));
     } catch (_) {
       // Allow Firebase Auth session to succeed even if Firestore rules/db
       // are not yet provisioned for client writes.
@@ -247,16 +254,55 @@ class FirebaseAuthRepository implements AuthRepository {
       if (firebaseUser == null) {
         throw AppException('Unable to create account. Please try again.');
       }
-      await firebaseUser.updateDisplayName(name.trim());
-      final token = await firebaseUser.getIdToken() ?? '';
-      final userModel = await _syncUserDoc(
-        firebaseUser,
-        nameOverride: name,
-        username: username,
-        studentId: studentId,
+      final resolvedName = name.trim();
+      final resolvedUsername = username?.trim();
+      final resolvedStudentId = studentId?.trim();
+      final userModel = UserModel(
+        id: firebaseUser.uid,
+        name: resolvedName,
+        email: firebaseUser.email ?? email.trim(),
+        username: resolvedUsername?.isNotEmpty == true
+            ? resolvedUsername
+            : null,
+        studentId: resolvedStudentId?.isNotEmpty == true
+            ? resolvedStudentId
+            : null,
+        avatarUrl: firebaseUser.photoURL,
       );
+      final token =
+          await firebaseUser.getIdToken().timeout(
+            const Duration(seconds: 3),
+            onTimeout: () => null,
+          ) ??
+          '';
+      var profileSyncPending = false;
+      try {
+        await _users
+            .doc(firebaseUser.uid)
+            .set({
+              'id': firebaseUser.uid,
+              'name': resolvedName,
+              'email': userModel.email,
+              if (userModel.username != null) ...{
+                'username': userModel.username,
+                'usernameLower': userModel.username!.toLowerCase(),
+              },
+              if (userModel.studentId != null)
+                'studentId': userModel.studentId,
+              if (userModel.avatarUrl != null) 'avatarUrl': userModel.avatarUrl,
+              'itemsReportedCount': 0,
+              'itemsFoundCount': 0,
+              'createdAt': FieldValue.serverTimestamp(),
+              'updatedAt': FieldValue.serverTimestamp(),
+            })
+            .timeout(const Duration(seconds: 5));
+      } catch (_) {
+        profileSyncPending = true;
+      }
+
       return RegistrationResult(
         session: AuthResponse(token: token, user: userModel),
+        profileSyncPending: profileSyncPending,
       );
     } on FirebaseAuthException catch (e) {
       throw _mapAuthError(e);
@@ -285,22 +331,78 @@ class FirebaseAuthRepository implements AuthRepository {
   @override
   Future<AuthResponse> verifyEmail({
     required String email,
-    required String code,
   }) async {
     final user = _auth.currentUser;
     if (user == null) {
       throw AppException('Sign in first to verify your email.');
     }
-    await user.reload();
-    final refreshed = _auth.currentUser ?? user;
-    final token = await refreshed.getIdToken() ?? '';
-    final model = await _syncUserDoc(refreshed);
-    return AuthResponse(token: token, user: model);
+    try {
+      await user.reload();
+      final refreshed = _auth.currentUser ?? user;
+      if (refreshed.email?.trim().toLowerCase() !=
+          email.trim().toLowerCase()) {
+        throw AppException('The signed-in account does not match this email.');
+      }
+      if (!refreshed.emailVerified) {
+        throw AppException(
+          'Email is not verified yet. Open the verification link in your inbox '
+          'and try again.',
+        );
+      }
+      final token = await refreshed.getIdToken() ?? '';
+      final model = await _syncUserDoc(refreshed);
+      return AuthResponse(token: token, user: model);
+    } on FirebaseAuthException catch (e) {
+      throw _mapAuthError(e);
+    }
   }
 
   @override
-  Future<void> resendVerificationCode({required String email}) async {
-    await _auth.currentUser?.sendEmailVerification();
+  Future<void> resendVerificationEmail({required String email}) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw AppException('Sign in first to request a verification email.');
+    }
+    if (user.email?.trim().toLowerCase() != email.trim().toLowerCase()) {
+      throw AppException('The signed-in account does not match this email.');
+    }
+    try {
+      await user.sendEmailVerification();
+    } on FirebaseAuthException catch (e) {
+      throw _mapAuthError(e);
+    }
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found') return;
+      throw _mapAuthError(e);
+    }
+  }
+
+  @override
+  Future<void> syncUserProfile(UserModel user) async {
+    await _users
+        .doc(user.id)
+        .set({
+          'id': user.id,
+          'name': user.name,
+          'email': user.email,
+          if (user.username != null && user.username!.isNotEmpty) ...{
+            'username': user.username,
+            'usernameLower': user.username!.toLowerCase(),
+          },
+          if (user.studentId != null && user.studentId!.isNotEmpty)
+            'studentId': user.studentId,
+          if (user.avatarUrl != null) 'avatarUrl': user.avatarUrl,
+          'itemsReportedCount': FieldValue.increment(0),
+          'itemsFoundCount': FieldValue.increment(0),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true))
+        .timeout(const Duration(seconds: 5));
   }
 
   @override
@@ -323,7 +425,14 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<UserModel?> getCurrentUser() async {
     final user = _auth.currentUser;
     if (user == null) return null;
-    return _syncUserDoc(user);
+    return UserModel(
+      id: user.uid,
+      name: user.displayName?.trim().isNotEmpty == true
+          ? user.displayName!.trim()
+          : (user.email?.split('@').first ?? 'Campus Student'),
+      email: user.email ?? '',
+      avatarUrl: user.photoURL,
+    );
   }
 
   @override
@@ -385,7 +494,6 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<AuthResponse> verifyEmail({
     required String email,
-    required String code,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     return AuthResponse(
@@ -399,9 +507,17 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> resendVerificationCode({required String email}) async {
+  Future<void> resendVerificationEmail({required String email}) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
   }
+
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+  }
+
+  @override
+  Future<void> syncUserProfile(UserModel user) async {}
 
   @override
   Future<String> getGoogleAuthUrl({

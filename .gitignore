@@ -50,6 +50,9 @@ migrate_working_dir/
 .idea/
 *.iml
 
+# Python
+.venv/
+
 # Other tools
 .vagrant/
 .sconsign.dblite

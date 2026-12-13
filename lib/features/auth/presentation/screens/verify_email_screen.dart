@@ -9,7 +9,6 @@ import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/primary_button.dart';
 import '../state/auth_provider.dart';
 import '../widgets/auth_text_field.dart';
-import '../widgets/otp_code_input.dart';
 
 class VerifyEmailScreen extends ConsumerStatefulWidget {
   const VerifyEmailScreen({
@@ -25,7 +24,6 @@ class VerifyEmailScreen extends ConsumerStatefulWidget {
 
 class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   late final TextEditingController _emailController;
-  String _code = '';
   int _resendCooldown = 0;
   Timer? _cooldownTimer;
 
@@ -66,13 +64,11 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       _showSnackBar(emailError, isError: true);
       return;
     }
-    if (_code.length != 6 || ref.read(authProvider).isLoading) {
-      return;
-    }
+    if (ref.read(authProvider).isLoading) return;
 
     final success = await ref
         .read(authProvider.notifier)
-        .verifyEmail(email: email, code: _code);
+        .verifyEmail(email: email);
     if (!mounted) return;
 
     if (success) {
@@ -96,12 +92,12 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
     final sent = await ref
         .read(authProvider.notifier)
-        .resendVerificationCode(email: email);
+        .resendVerificationEmail(email: email);
     if (!mounted) return;
 
     if (sent) {
       _startCooldown();
-      _showSnackBar('A new 6-digit code was sent to $email.');
+      _showSnackBar('A new verification link was sent to $email.');
     } else {
       final error = ref.read(authProvider).error;
       if (error != null) {
@@ -180,8 +176,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     const SizedBox(height: 8),
                     Text(
                       hasPrefilledEmail
-                          ? 'Enter the 6-digit verification code sent to'
-                          : 'Enter your email and the 6-digit verification code sent to your inbox.',
+                          ? 'Open the verification link sent to'
+                          : 'Enter the email for your signed-in account, then open its verification link.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: AppColors.textSecondary,
@@ -221,12 +217,16 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                         textInputAction: TextInputAction.next,
                       ),
                     ],
-                    const SizedBox(height: 24),
-                    OtpCodeInput(
-                      enabled: !authState.isLoading,
-                      hasError: authState.error != null,
-                      onChanged: (code) => setState(() => _code = code),
-                      onCompleted: (_) => _onVerify(),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'After opening the link, return here and check your '
+                      'verification status.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 14,
+                        height: 1.4,
+                      ),
                     ),
                     if (authState.error != null) ...[
                       const SizedBox(height: 12),
@@ -242,11 +242,9 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     ],
                     const SizedBox(height: 24),
                     PrimaryButton(
-                      text: 'Verify & Sign In',
+                      text: "I've Verified My Email",
                       isLoading: authState.isLoading,
-                      onPressed: _code.length == 6 && !authState.isLoading
-                          ? _onVerify
-                          : null,
+                      onPressed: authState.isLoading ? null : _onVerify,
                     ),
                     const SizedBox(height: 14),
                     Wrap(
@@ -267,7 +265,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                           child: Text(
                             _resendCooldown > 0
                                 ? 'Resend in ${_resendCooldown}s'
-                                : 'Resend Code',
+                                : 'Resend Link',
                             style: const TextStyle(
                               color: AppColors.primary,
                               fontWeight: FontWeight.w700,

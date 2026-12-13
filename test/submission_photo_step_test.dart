@@ -1,9 +1,41 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_app/features/submission/data/repositories/upload_repository.dart';
 import 'package:my_app/features/submission/presentation/screens/submit_screen.dart';
+import 'package:my_app/features/submission/presentation/state/submission_provider.dart';
 
 void main() {
+  test('submission notifier prevents duplicate concurrent reports', () async {
+    final repository = _DelayedSubmitRepository();
+    final notifier = SubmissionNotifier(repository);
+    addTearDown(notifier.dispose);
+
+    Future<void> submit() => notifier.submitReport(
+      title: 'Blue backpack',
+      description: 'Near the library',
+      category: 'Bags',
+      isLost: true,
+      location: 'Library',
+      fullName: 'Jane Doe',
+      gmailAddress: 'jane@richwell.edu.ph',
+      studentIdName: 'Jane Doe',
+    );
+
+    final firstSubmission = submit();
+    expect(notifier.state.isSubmitting, isTrue);
+    await submit();
+    expect(repository.submissionCount, 1);
+
+    repository.completer.complete();
+    await firstSubmission;
+
+    expect(notifier.state.isSubmitting, isFalse);
+    expect(notifier.state.isSuccess, isTrue);
+  });
+
   for (final viewport in [const Size(320, 640), const Size(390, 844)]) {
     testWidgets('photo step fits ${viewport.width}x${viewport.height}', (
       tester,
@@ -66,4 +98,15 @@ void main() {
       findsOneWidget,
     );
   });
+}
+
+class _DelayedSubmitRepository extends FakeUploadRepository {
+  final Completer<void> completer = Completer<void>();
+  int submissionCount = 0;
+
+  @override
+  Future<void> submitItem(Map<String, dynamic> record) {
+    submissionCount++;
+    return completer.future;
+  }
 }

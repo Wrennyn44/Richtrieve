@@ -98,6 +98,7 @@ class FirebaseUploadRepository implements UploadRepository {
   Future<void> submitItem(Map<String, dynamic> record) async {
     final user = _auth.currentUser;
     final docRef = _firestore.collection('items').doc();
+    final batch = _firestore.batch();
     final isLost = record['is_lost'] as bool? ?? true;
     final fullName = (record['full_name'] as String?)?.trim() ?? '';
     final userName = fullName.isNotEmpty
@@ -106,7 +107,7 @@ class FirebaseUploadRepository implements UploadRepository {
               ? user!.displayName!.trim()
               : 'Community Member');
 
-    await docRef.set({
+    batch.set(docRef, {
       'id': docRef.id,
       'title': record['title'] ?? 'Untitled Item',
       'description': record['description'] ?? '',
@@ -132,10 +133,13 @@ class FirebaseUploadRepository implements UploadRepository {
     });
 
     if (user != null) {
-      await _firestore.collection('users').doc(user.uid).set({
-        'itemsReportedCount': FieldValue.increment(1),
-      }, SetOptions(merge: true));
+      batch.set(
+        _firestore.collection('users').doc(user.uid),
+        {'itemsReportedCount': FieldValue.increment(1)},
+        SetOptions(merge: true),
+      );
     }
+    await batch.commit();
   }
 }
 

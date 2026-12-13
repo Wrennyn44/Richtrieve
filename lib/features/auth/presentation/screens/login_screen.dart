@@ -37,8 +37,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _checkOAuthCallback() async {
-    final success =
-        await ref.read(authProvider.notifier).handleOAuthCallbackIfPresent();
+    final success = await ref
+        .read(authProvider.notifier)
+        .handleOAuthCallbackIfPresent();
     if (!mounted) return;
     if (success) {
       context.go('/');
@@ -50,14 +51,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  Future<void> _onPasswordReset() async {
+    final email = _identifierController.text.trim();
+    final emailError = Validators.validateEmail(email);
+    if (emailError != null) {
+      _showError('Enter your email address to reset your password.');
+      return;
+    }
+
+    final sent = await ref
+        .read(authProvider.notifier)
+        .sendPasswordResetEmail(email: email);
+    if (!mounted) return;
+
+    final authState = ref.read(authProvider);
+    if (sent) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(authState.infoMessage!)));
+    } else if (authState.error != null) {
+      _showError(authState.error!);
+    }
+  }
+
   void _showError(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: AppColors.lost,
-        ),
+        SnackBar(content: Text(message), backgroundColor: AppColors.lost),
       );
   }
 
@@ -81,6 +102,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final result = ref.read(authProvider);
     if (result.isAuthenticated) {
+      if (result.infoMessage != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(result.infoMessage!),
+              backgroundColor: result.profileSyncPending
+                  ? AppColors.lost
+                  : AppColors.found,
+            ),
+          );
+      }
       context.go('/');
     } else if (result.error != null) {
       final err = result.error!;
@@ -96,7 +129,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               content: Text(err),
               backgroundColor: AppColors.lost,
               action: SnackBarAction(
-                label: 'Enter Code',
+                label: 'Verify Email',
                 textColor: Colors.white,
                 onPressed: () => context.go('/verify-email$query'),
               ),
@@ -121,14 +154,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (error != null) {
       _showError(error);
     }
-  }
-
-  void _showUnavailableMessage(String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('$feature is not configured in this build.')),
-      );
   }
 
   @override
@@ -350,7 +375,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   style: TextStyle(color: _ink, fontWeight: FontWeight.w500),
                 ),
                 TextButton(
-                  onPressed: () => _showUnavailableMessage('Password recovery'),
+                  onPressed: isLoading ? null : _onPasswordReset,
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
                     minimumSize: const Size(0, 40),

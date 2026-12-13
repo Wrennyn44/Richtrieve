@@ -65,6 +65,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     final result = ref.read(authProvider);
     if (result.isAuthenticated) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(result.infoMessage ?? 'Account created successfully.'),
+            backgroundColor: result.profileSyncPending
+                ? AppColors.lost
+                : AppColors.found,
+          ),
+        );
       context.go('/');
     } else if (result.infoMessage != null) {
       final email = _emailController.text.trim();
@@ -108,6 +118,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isLoading = ref.watch(authProvider).isLoading;
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -120,7 +131,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildHero(context),
-                  _buildFormCard(),
+                  _buildFormCard(isLoading),
                   const SizedBox(height: 18),
                   _signInLink(context),
                 ],
@@ -274,7 +285,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     );
   }
 
-  Widget _buildFormCard() {
+  Widget _buildFormCard(bool isLoading) {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
       decoration: BoxDecoration(
@@ -411,15 +422,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             const SizedBox(height: 14),
             _passwordRequirements(),
             const SizedBox(height: 16),
-            _primaryButton(),
+            _primaryButton(isLoading),
             const SizedBox(height: 18),
             _divider(),
             const SizedBox(height: 14),
             SocialLoginButton(
               text: 'Continue with Google',
               iconWidget: const GoogleLogo(),
-              onPressed:
-                  ref.watch(authProvider).isLoading ? null : _onGoogleSignIn,
+              onPressed: isLoading ? null : _onGoogleSignIn,
             ),
           ],
         ),
@@ -446,7 +456,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             color: statusColor,
             size: 32,
           ),
-          SizedBox(width: 12),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -461,7 +471,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     fontSize: 14,
                   ),
                 ),
-                SizedBox(height: 3),
+                const SizedBox(height: 3),
                 Text(
                   'Use at least 6 characters.',
                   style: TextStyle(
@@ -478,10 +488,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     );
   }
 
-  Widget _primaryButton() {
+  Widget _primaryButton(bool isLoading) {
     return PrimaryButton(
       text: 'Create Account',
       icon: Icons.arrow_forward_rounded,
+      isLoading: isLoading,
       onPressed: _onRegister,
       height: 58,
     );

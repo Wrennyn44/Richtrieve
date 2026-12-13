@@ -71,7 +71,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               child: _MapStatusChip(
                 icon: Icons.info_outline,
                 label: 'Could not load item reports. The campus map is still available.',
-                onRetry: () => ref.invalidate(feedItemsProvider),
+                onRetry: () => ref.invalidate(allItemsStreamProvider),
               ),
             ),
         ],
