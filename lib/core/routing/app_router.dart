@@ -3,6 +3,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app_shell.dart';
+import '../../features/admin/screens/admin_claims_screen.dart'
+    deferred as admin_claims_screen;
+import '../../features/admin/screens/admin_dashboard_screen.dart'
+    deferred as admin_dashboard_screen;
+import '../../features/admin/screens/admin_items_screen.dart'
+    deferred as admin_items_screen;
+import '../../features/admin/screens/admin_profile_screen.dart'
+    deferred as admin_profile_screen;
+import '../../features/admin/screens/admin_reports_screen.dart'
+    deferred as admin_reports_screen;
+import '../../features/admin/screens/admin_users_screen.dart'
+    deferred as admin_users_screen;
+import '../../features/admin/screens/admin_verification_screen.dart'
+    deferred as admin_verification_screen;
+import '../../features/admin/widgets/admin_access_gate.dart';
+import '../../features/admin/widgets/admin_shell.dart';
 import '../../features/auth/presentation/screens/login_screen.dart'
     deferred as login_screen;
 import '../../features/auth/presentation/screens/onboarding_screen.dart';
@@ -56,9 +72,7 @@ class _DeferredRouteWidgetState extends State<_DeferredRouteWidget> {
           }
           return widget.builder(context);
         }
-        return const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        );
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
       },
     );
   }
@@ -200,6 +214,76 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         redirect: (_, _) => '/settings',
       ),
 
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/admin',
+        redirect: (_, _) => '/admin/dashboard',
+      ),
+      ShellRoute(
+        builder: (context, state, child) => AdminAccessGate(
+          child: AdminShell(location: state.uri.path, child: child),
+        ),
+        routes: [
+          GoRoute(
+            path: '/admin/dashboard',
+            name: 'admin-dashboard',
+            builder: (_, _) => _DeferredRouteWidget(
+              loadLibrary: admin_dashboard_screen.loadLibrary,
+              builder: (_) => admin_dashboard_screen.AdminDashboardScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/users',
+            name: 'admin-users',
+            builder: (_, _) => _DeferredRouteWidget(
+              loadLibrary: admin_users_screen.loadLibrary,
+              builder: (_) => admin_users_screen.AdminUsersScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/items',
+            name: 'admin-items',
+            builder: (_, _) => _DeferredRouteWidget(
+              loadLibrary: admin_items_screen.loadLibrary,
+              builder: (_) => admin_items_screen.AdminItemsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/verification',
+            name: 'admin-verification',
+            builder: (_, _) => _DeferredRouteWidget(
+              loadLibrary: admin_verification_screen.loadLibrary,
+              builder: (_) =>
+                  admin_verification_screen.AdminVerificationScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/claims',
+            name: 'admin-claims',
+            builder: (_, _) => _DeferredRouteWidget(
+              loadLibrary: admin_claims_screen.loadLibrary,
+              builder: (_) => admin_claims_screen.AdminClaimsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/reports',
+            name: 'admin-reports',
+            builder: (_, _) => _DeferredRouteWidget(
+              loadLibrary: admin_reports_screen.loadLibrary,
+              builder: (_) => admin_reports_screen.AdminReportsScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/profile',
+            name: 'admin-profile',
+            builder: (_, _) => _DeferredRouteWidget(
+              loadLibrary: admin_profile_screen.loadLibrary,
+              builder: (_) => admin_profile_screen.AdminProfileScreen(),
+            ),
+          ),
+        ],
+      ),
+
       // ── Standalone routes with slide transition
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
@@ -212,7 +296,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             state: state,
             child: _DeferredRouteWidget(
               loadLibrary: item_detail_screen.loadLibrary,
-              builder: (_) => item_detail_screen.ItemDetailScreen(itemId: itemId),
+              builder: (_) =>
+                  item_detail_screen.ItemDetailScreen(itemId: itemId),
             ),
           );
         },

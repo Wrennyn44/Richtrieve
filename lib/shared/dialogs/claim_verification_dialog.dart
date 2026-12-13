@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../widgets/primary_button.dart';
 
 Future<void> showClaimVerificationDialog(
   BuildContext context, {
   required String itemTitle,
-  required VoidCallback onSuccess,
+  required Future<void> Function(String ownershipDetails) onSuccess,
 }) {
   final controller = TextEditingController();
   final formKey = GlobalKey<FormState>();
@@ -38,7 +39,10 @@ Future<void> showClaimVerificationDialog(
                       color: AppColors.foundBg,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.verified_user_outlined, color: AppColors.found),
+                    child: const Icon(
+                      Icons.verified_user_outlined,
+                      color: AppColors.found,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   const Text(
@@ -50,7 +54,11 @@ Future<void> showClaimVerificationDialog(
               const SizedBox(height: 14),
               Text(
                 'To prevent fraudulent claims on "$itemTitle", please describe an identifying detail NOT visible in the photos (e.g. lock-screen wallpaper, specific scratches, interior markings, or keychain charms).',
-                style: const TextStyle(fontSize: 13.5, color: AppColors.textSecondary, height: 1.4),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.textSecondary,
+                  height: 1.4,
+                ),
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -76,10 +84,10 @@ Future<void> showClaimVerificationDialog(
               PrimaryButton(
                 text: 'Send Verification to Finder',
                 icon: Icons.send_rounded,
-                onPressed: () {
+                onPressed: () async {
                   if (formKey.currentState?.validate() ?? false) {
                     Navigator.of(ctx).pop();
-                    onSuccess();
+                    await onSuccess(controller.text.trim());
                   }
                 },
               ),
@@ -88,5 +96,5 @@ Future<void> showClaimVerificationDialog(
         ),
       );
     },
-  );
+  ).whenComplete(controller.dispose);
 }

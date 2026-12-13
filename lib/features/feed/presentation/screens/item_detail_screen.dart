@@ -6,6 +6,7 @@ import '../../../../core/constants/app_text_styles.dart';
 import '../../../../shared/dialogs/claim_verification_dialog.dart';
 import '../../../../shared/widgets/primary_button.dart';
 import '../../data/models/item_model.dart';
+import '../../data/repositories/claim_repository.dart';
 import '../state/feed_provider.dart';
 
 final itemDetailProvider = StreamProvider.family<ItemModel, String>((ref, id) {
@@ -317,15 +318,34 @@ class ItemDetailScreen extends ConsumerWidget {
                         showClaimVerificationDialog(
                           context,
                           itemTitle: item.title,
-                          onSuccess: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Verification sent! Finder will review your secret details.',
+                          onSuccess: (ownershipDetails) async {
+                            try {
+                              await ref
+                                  .read(claimRepositoryProvider)
+                                  .submitClaim(
+                                    item: item,
+                                    ownershipDetails: ownershipDetails,
+                                  );
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Ownership claim submitted for administrator review.',
+                                  ),
+                                  backgroundColor: AppColors.found,
                                 ),
-                                backgroundColor: AppColors.found,
-                              ),
-                            );
+                              );
+                            } catch (error) {
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Could not submit claim: $error',
+                                  ),
+                                  backgroundColor: AppColors.lost,
+                                ),
+                              );
+                            }
                           },
                         );
                       }
