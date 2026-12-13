@@ -67,15 +67,17 @@ class FirestoreItemRepository implements ItemRepository {
     String? query,
   }) {
     return _items
-        .orderBy('reportedAt', descending: true)
+        .where('approvalStatus', isEqualTo: 'approved')
         .limit(100)
         .snapshots()
         .map(
-          (snapshot) => filterItems(
-            snapshot.docs.map(ItemModel.fromFirestore).toList(),
-            type: type,
-            category: category,
-            query: query,
+          (snapshot) => _sortNewestFirst(
+            filterItems(
+              snapshot.docs.map(ItemModel.fromFirestore).toList(),
+              type: type,
+              category: category,
+              query: query,
+            ),
           ),
         );
   }
@@ -87,14 +89,16 @@ class FirestoreItemRepository implements ItemRepository {
     String? query,
   }) async {
     final snapshot = await _items
-        .orderBy('reportedAt', descending: true)
+        .where('approvalStatus', isEqualTo: 'approved')
         .limit(100)
         .get();
-    return filterItems(
-      snapshot.docs.map(ItemModel.fromFirestore).toList(),
-      type: type,
-      category: category,
-      query: query,
+    return _sortNewestFirst(
+      filterItems(
+        snapshot.docs.map(ItemModel.fromFirestore).toList(),
+        type: type,
+        category: category,
+        query: query,
+      ),
     );
   }
 
@@ -118,6 +122,10 @@ class FirestoreItemRepository implements ItemRepository {
   }
 }
 
+List<ItemModel> _sortNewestFirst(List<ItemModel> items) {
+  return [...items]..sort((a, b) => b.reportedAt.compareTo(a.reportedAt));
+}
+
 class FakeItemRepository implements ItemRepository {
   final List<ItemModel> _items = [];
 
@@ -137,11 +145,13 @@ class FakeItemRepository implements ItemRepository {
     String? query,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    return filterItems(
-      _items,
-      type: type,
-      category: category,
-      query: query,
+    return _sortNewestFirst(
+      filterItems(
+        _items.where((item) => item.approvalStatus == 'approved').toList(),
+        type: type,
+        category: category,
+        query: query,
+      ),
     );
   }
 

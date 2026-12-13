@@ -10,6 +10,9 @@ class LeafletMapView extends StatelessWidget {
     required this.onCurrentLocationRequested,
     required this.onFullscreenChanged,
     required this.onItemSelected,
+    required this.pinSelectionEnabled,
+    required this.selectedPin,
+    required this.onPinSelected,
     super.key,
   });
 
@@ -18,6 +21,9 @@ class LeafletMapView extends StatelessWidget {
   final VoidCallback onCurrentLocationRequested;
   final ValueChanged<bool> onFullscreenChanged;
   final ValueChanged<String> onItemSelected;
+  final bool pinSelectionEnabled;
+  final LocationCoordinates? selectedPin;
+  final ValueChanged<LocationCoordinates>? onPinSelected;
 
   @override
   Widget build(BuildContext context) {

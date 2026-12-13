@@ -40,9 +40,7 @@ abstract class AuthRepository {
     String? studentId,
   });
 
-  Future<AuthResponse> verifyEmail({
-    required String email,
-  });
+  Future<AuthResponse> verifyEmail({required String email});
 
   Future<void> resendVerificationEmail({required String email});
 
@@ -85,14 +83,37 @@ class FirebaseAuthRepository implements AuthRepository {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
-  FirebaseAuthRepository({
-    FirebaseAuth? auth,
-    FirebaseFirestore? firestore,
-  }) : _auth = auth ?? FirebaseAuth.instance,
-       _firestore = firestore ?? FirebaseFirestore.instance;
+  FirebaseAuthRepository({FirebaseAuth? auth, FirebaseFirestore? firestore})
+    : _auth = auth ?? FirebaseAuth.instance,
+      _firestore = firestore ?? FirebaseFirestore.instance;
 
   CollectionReference<Map<String, dynamic>> get _users =>
       _firestore.collection('users');
+
+  Future<void> _writeUserProfile(
+    String userId,
+    Map<String, dynamic> profile, {
+    String? oldUsernameLower,
+  }) async {
+    final batch = _firestore.batch();
+    batch.set(_users.doc(userId), profile, SetOptions(merge: true));
+
+    final username = profile['usernameLower'];
+    final email = profile['email'];
+    if (username is String && username.isNotEmpty && email is String) {
+      batch.set(_firestore.collection('username_directory').doc(username), {
+        'uid': userId,
+        'email': email,
+      }, SetOptions(merge: true));
+      if (oldUsernameLower != null && oldUsernameLower != username) {
+        batch.delete(
+          _firestore.collection('username_directory').doc(oldUsernameLower),
+        );
+      }
+    }
+
+    await batch.commit().timeout(const Duration(seconds: 5));
+  }
 
   AppException _mapAuthError(FirebaseAuthException e) {
     switch (e.code) {
@@ -120,23 +141,12 @@ class FirebaseAuthRepository implements AuthRepository {
     final trimmed = identifier.trim();
     if (trimmed.contains('@')) return trimmed;
 
-    final byLower = await _users
-        .where('usernameLower', isEqualTo: trimmed.toLowerCase())
-        .limit(1)
+    final username = await _firestore
+        .collection('username_directory')
+        .doc(trimmed.toLowerCase())
         .get();
-    if (byLower.docs.isNotEmpty) {
-      final email = byLower.docs.first.data()['email'] as String?;
-      if (email != null && email.isNotEmpty) return email;
-    }
-
-    final byExact = await _users
-        .where('username', isEqualTo: trimmed)
-        .limit(1)
-        .get();
-    if (byExact.docs.isNotEmpty) {
-      final email = byExact.docs.first.data()['email'] as String?;
-      if (email != null && email.isNotEmpty) return email;
-    }
+    final email = username.data()?['email'] as String?;
+    if (email != null && email.isNotEmpty) return email;
 
     throw AppException('No account found for username "$trimmed".');
   }
@@ -177,6 +187,7 @@ class FirebaseAuthRepository implements AuthRepository {
       'id': firebaseUser.uid,
       'name': resolvedName,
       'email': resolvedEmail,
+      if (!docExists && existingData?['role'] == null) 'role': 'Student',
       if (resolvedUsername != null && resolvedUsername.isNotEmpty) ...{
         'username': resolvedUsername,
         'usernameLower': resolvedUsername.toLowerCase(),
@@ -193,9 +204,11 @@ class FirebaseAuthRepository implements AuthRepository {
     };
 
     try {
-      await docRef
-          .set(payload, SetOptions(merge: true))
-          .timeout(const Duration(seconds: 5));
+      await _writeUserProfile(
+        firebaseUser.uid,
+        payload,
+        oldUsernameLower: existingData?['usernameLower'] as String?,
+      );
     } catch (_) {
       // Allow Firebase Auth session to succeed even if Firestore rules/db
       // are not yet provisioned for client writes.
@@ -207,8 +220,7 @@ class FirebaseAuthRepository implements AuthRepository {
       email: resolvedEmail,
       username: resolvedUsername,
       studentId: resolvedStudentId,
-      avatarUrl:
-          firebaseUser.photoURL ?? existingData?['avatarUrl'] as String?,
+      avatarUrl: firebaseUser.photoURL ?? existingData?['avatarUrl'] as String?,
       itemsReportedCount: existingData?['itemsReportedCount'] as int? ?? 0,
       itemsFoundCount: existingData?['itemsFoundCount'] as int? ?? 0,
     );
@@ -277,25 +289,22 @@ class FirebaseAuthRepository implements AuthRepository {
           '';
       var profileSyncPending = false;
       try {
-        await _users
-            .doc(firebaseUser.uid)
-            .set({
-              'id': firebaseUser.uid,
-              'name': resolvedName,
-              'email': userModel.email,
-              if (userModel.username != null) ...{
-                'username': userModel.username,
-                'usernameLower': userModel.username!.toLowerCase(),
-              },
-              if (userModel.studentId != null)
-                'studentId': userModel.studentId,
-              if (userModel.avatarUrl != null) 'avatarUrl': userModel.avatarUrl,
-              'itemsReportedCount': 0,
-              'itemsFoundCount': 0,
-              'createdAt': FieldValue.serverTimestamp(),
-              'updatedAt': FieldValue.serverTimestamp(),
-            })
-            .timeout(const Duration(seconds: 5));
+        await _writeUserProfile(firebaseUser.uid, {
+          'id': firebaseUser.uid,
+          'name': resolvedName,
+          'email': userModel.email,
+          'role': 'Student',
+          if (userModel.username != null) ...{
+            'username': userModel.username,
+            'usernameLower': userModel.username!.toLowerCase(),
+          },
+          if (userModel.studentId != null) 'studentId': userModel.studentId,
+          if (userModel.avatarUrl != null) 'avatarUrl': userModel.avatarUrl,
+          'itemsReportedCount': 0,
+          'itemsFoundCount': 0,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
       } catch (_) {
         profileSyncPending = true;
       }
@@ -329,9 +338,7 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AuthResponse> verifyEmail({
-    required String email,
-  }) async {
+  Future<AuthResponse> verifyEmail({required String email}) async {
     final user = _auth.currentUser;
     if (user == null) {
       throw AppException('Sign in first to verify your email.');
@@ -339,8 +346,7 @@ class FirebaseAuthRepository implements AuthRepository {
     try {
       await user.reload();
       final refreshed = _auth.currentUser ?? user;
-      if (refreshed.email?.trim().toLowerCase() !=
-          email.trim().toLowerCase()) {
+      if (refreshed.email?.trim().toLowerCase() != email.trim().toLowerCase()) {
         throw AppException('The signed-in account does not match this email.');
       }
       if (!refreshed.emailVerified) {
@@ -385,24 +391,21 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> syncUserProfile(UserModel user) async {
-    await _users
-        .doc(user.id)
-        .set({
-          'id': user.id,
-          'name': user.name,
-          'email': user.email,
-          if (user.username != null && user.username!.isNotEmpty) ...{
-            'username': user.username,
-            'usernameLower': user.username!.toLowerCase(),
-          },
-          if (user.studentId != null && user.studentId!.isNotEmpty)
-            'studentId': user.studentId,
-          if (user.avatarUrl != null) 'avatarUrl': user.avatarUrl,
-          'itemsReportedCount': FieldValue.increment(0),
-          'itemsFoundCount': FieldValue.increment(0),
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true))
-        .timeout(const Duration(seconds: 5));
+    await _writeUserProfile(user.id, {
+      'id': user.id,
+      'name': user.name,
+      'email': user.email,
+      if (user.username != null && user.username!.isNotEmpty) ...{
+        'username': user.username,
+        'usernameLower': user.username!.toLowerCase(),
+      },
+      if (user.studentId != null && user.studentId!.isNotEmpty)
+        'studentId': user.studentId,
+      if (user.avatarUrl != null) 'avatarUrl': user.avatarUrl,
+      'itemsReportedCount': FieldValue.increment(0),
+      'itemsFoundCount': FieldValue.increment(0),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
   }
 
   @override
@@ -492,9 +495,7 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AuthResponse> verifyEmail({
-    required String email,
-  }) async {
+  Future<AuthResponse> verifyEmail({required String email}) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     return AuthResponse(
       token: 'fake_verified_jwt_token',

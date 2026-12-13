@@ -53,11 +53,14 @@ class FirebaseUploadRepository implements UploadRepository {
     required Uint8List? bytes,
     required String fileName,
   }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw StateError('Sign in before uploading report images.');
+    }
     final data = bytes ?? await XFile(filePath).readAsBytes();
-    final uid = _auth.currentUser?.uid ?? 'anonymous';
     final safeName = _sanitizeFileName(fileName);
     final path =
-        '$folder/$uid/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+        '$folder/${user.uid}/${DateTime.now().millisecondsSinceEpoch}_$safeName';
     final ref = _storage.ref(path);
     await ref.putData(
       data,
@@ -97,14 +100,29 @@ class FirebaseUploadRepository implements UploadRepository {
   @override
   Future<void> submitItem(Map<String, dynamic> record) async {
     final user = _auth.currentUser;
+    if (user == null) {
+      throw StateError('Sign in before submitting a report.');
+    }
+    final latitude = record['latitude'];
+    final longitude = record['longitude'];
+    if (latitude is! num ||
+        !latitude.toDouble().isFinite ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude is! num ||
+        !longitude.toDouble().isFinite ||
+        longitude < -180 ||
+        longitude > 180) {
+      throw ArgumentError('Choose a valid map location before submitting.');
+    }
     final docRef = _firestore.collection('items').doc();
     final batch = _firestore.batch();
     final isLost = record['is_lost'] as bool? ?? true;
     final fullName = (record['full_name'] as String?)?.trim() ?? '';
     final userName = fullName.isNotEmpty
         ? fullName
-        : (user?.displayName?.trim().isNotEmpty == true
-              ? user!.displayName!.trim()
+        : (user.displayName?.trim().isNotEmpty == true
+              ? user.displayName!.trim()
               : 'Community Member');
 
     batch.set(docRef, {
@@ -120,25 +138,28 @@ class FirebaseUploadRepository implements UploadRepository {
       'longitude': (record['longitude'] as num?)?.toDouble() ?? 0.0,
       'distanceMiles': 0.2,
       'reportedAt': FieldValue.serverTimestamp(),
-      'userId': user?.uid ?? '',
+      'userId': user.uid,
       'userName': userName,
       'isResolved': false,
-      'status': record['status'] ?? 'pending',
-      'full_name': fullName,
-      'gmail_address': record['gmail_address'],
-      'student_id_name': record['student_id_name'],
-      'identity_status': record['identity_status'] ?? 'pending',
-      if (record['student_id_image_url'] != null)
-        'student_id_image_url': record['student_id_image_url'],
+      'status': 'open',
+      'approvalStatus': 'pending',
     });
 
-    if (user != null) {
-      batch.set(
-        _firestore.collection('users').doc(user.uid),
-        {'itemsReportedCount': FieldValue.increment(1)},
-        SetOptions(merge: true),
-      );
-    }
+    batch.set(_firestore.collection('identity_verifications').doc(docRef.id), {
+      'itemId': docRef.id,
+      'userId': user.uid,
+      'fullName': fullName,
+      'email': user.email ?? '',
+      'studentIdName': record['student_id_name'] ?? '',
+      'studentIdImageUrl': record['student_id_image_url'],
+      'studentIdImageKey': record['student_id_image_key'],
+      'status': record['identity_status'] ?? 'pending',
+      'submittedAt': FieldValue.serverTimestamp(),
+    });
+
+    batch.set(_firestore.collection('users').doc(user.uid), {
+      'itemsReportedCount': FieldValue.increment(1),
+    }, SetOptions(merge: true));
     await batch.commit();
   }
 }

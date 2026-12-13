@@ -15,6 +15,9 @@ class LeafletMapView extends StatefulWidget {
     required this.onCurrentLocationRequested,
     required this.onFullscreenChanged,
     required this.onItemSelected,
+    required this.pinSelectionEnabled,
+    required this.selectedPin,
+    required this.onPinSelected,
     super.key,
   });
 
@@ -23,6 +26,9 @@ class LeafletMapView extends StatefulWidget {
   final VoidCallback onCurrentLocationRequested;
   final ValueChanged<bool> onFullscreenChanged;
   final ValueChanged<String> onItemSelected;
+  final bool pinSelectionEnabled;
+  final LocationCoordinates? selectedPin;
+  final ValueChanged<LocationCoordinates>? onPinSelected;
 
   @override
   State<LeafletMapView> createState() => _LeafletMapViewState();
@@ -63,6 +69,22 @@ class _LeafletMapViewState extends State<LeafletMapView> {
     super.didUpdateWidget(oldWidget);
     if (encodeMapReports(oldWidget.items) != encodeMapReports(widget.items)) {
       _loadMapDocument();
+    } else {
+      final oldPin = oldWidget.selectedPin;
+      final newPin = widget.selectedPin;
+      if (newPin != null &&
+          (oldPin?.latitude != newPin.latitude ||
+              oldPin?.longitude != newPin.longitude)) {
+        _iframe.contentWindow?.postMessage(
+          {
+            'source': 'richtrieve-campus-map',
+            'event': 'set_selected_pin',
+            'latitude': newPin.latitude,
+            'longitude': newPin.longitude,
+          }.jsify(),
+          web.window.location.origin.toJS,
+        );
+      }
     }
   }
 
@@ -74,7 +96,11 @@ class _LeafletMapViewState extends State<LeafletMapView> {
         _isLoading = true;
         _errorMessage = null;
       });
-      _iframe.srcdoc = (await buildLeafletDocument(widget.items)).toJS;
+      _iframe.srcdoc = (await buildLeafletDocument(
+        widget.items,
+        pinSelectionEnabled: widget.pinSelectionEnabled,
+        selectedPin: widget.selectedPin,
+      )).toJS;
       _loadedItems = itemsJson;
       if (mounted) setState(() => _isLoading = false);
     } on FlutterError catch (error) {
@@ -103,6 +129,18 @@ class _LeafletMapViewState extends State<LeafletMapView> {
       case 'item_clicked':
         final itemId = data['id']?.toString();
         if (itemId != null) widget.onItemSelected(itemId);
+        break;
+      case 'pin_selected':
+        final latitude = data['latitude'];
+        final longitude = data['longitude'];
+        if (latitude is num && longitude is num) {
+          widget.onPinSelected?.call(
+            LocationCoordinates(
+              latitude: latitude.toDouble(),
+              longitude: longitude.toDouble(),
+            ),
+          );
+        }
         break;
       case 'map_error':
         if (mounted) {

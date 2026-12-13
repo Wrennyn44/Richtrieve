@@ -24,6 +24,11 @@ class AdminShell extends ConsumerWidget {
       '/admin/verification',
       Icons.verified_user_outlined,
     ),
+    _AdminEntry(
+      'Map verification',
+      '/admin/map-verification',
+      Icons.location_searching_rounded,
+    ),
     _AdminEntry('Claims', '/admin/claims', Icons.fact_check_outlined),
     _AdminEntry('Reports', '/admin/reports', Icons.analytics_outlined),
     _AdminEntry(

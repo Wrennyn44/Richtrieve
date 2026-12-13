@@ -7,7 +7,9 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../auth/presentation/state/auth_provider.dart';
+import '../../../map/data/repositories/location_repository.dart';
 import '../../../map/data/map_location.dart';
+import '../../../map/presentation/widgets/leaflet_map_view.dart';
 import '../state/submission_provider.dart';
 
 class SubmitScreen extends StatelessWidget {
@@ -35,8 +37,6 @@ class _SubmissionWizardScreenState
   // Design System Colors
   static const Color primaryIndigo = AppColors.primary;
   static const Color offWhite = AppColors.background;
-  static const Color lostRed = AppColors.lost;
-  static const Color foundGreen = AppColors.found;
 
   late bool _isLostItem;
   final PageController _pageController = PageController();
@@ -59,7 +59,6 @@ class _SubmissionWizardScreenState
   final TextEditingController _studentIdNameController =
       TextEditingController();
   final TextEditingController _studentIdController = TextEditingController();
-  Offset _pinnedMapPosition = const Offset(0.5, 0.5);
   double _pinnedLatitude = CampusLocation.pinLatitude;
   double _pinnedLongitude = CampusLocation.pinLongitude;
   String _selectedCategory = 'Electronics';
@@ -74,8 +73,6 @@ class _SubmissionWizardScreenState
     'Bags',
     'Other',
   ];
-
-  Color get _themeColor => _isLostItem ? lostRed : foundGreen;
 
   @override
   void initState() {
@@ -283,7 +280,7 @@ class _SubmissionWizardScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Report submitted. Identity verification is pending administrator review.',
+            'Report submitted. It will appear on the map after administrator approval.',
           ),
         ),
       );
@@ -1130,36 +1127,11 @@ class _SubmissionWizardScreenState
     );
   }
 
-  void _updatePinnedLocation(Offset localPosition, Size size) {
-    final x = (localPosition.dx / size.width).clamp(0.0, 1.0).toDouble();
-    final y = (localPosition.dy / size.height).clamp(0.0, 1.0).toDouble();
-    final latitude =
-        CampusLocation.campusImageNorth -
-        y * (CampusLocation.campusImageNorth - CampusLocation.campusImageSouth);
-    final longitude =
-        CampusLocation.campusImageWest +
-        x * (CampusLocation.campusImageEast - CampusLocation.campusImageWest);
-
-    String label;
-    if (x < 0.35 && y < 0.38) {
-      label = 'Richwell Colleges - Main Entrance';
-    } else if (x > 0.65 && y < 0.4) {
-      label = 'Richwell Colleges - Academic Wing';
-    } else if (x < 0.45 && y > 0.55) {
-      label = 'Richwell Colleges - Courtyard';
-    } else if (x > 0.6 && y > 0.52) {
-      label = 'Richwell Colleges - Gymnasium / Green Roof';
-    } else {
-      label = 'Richwell Colleges - Central Courtyard';
-    }
-
+  void _updatePinnedLocation(LocationCoordinates location) {
     setState(() {
-      _pinnedMapPosition = Offset(x, y);
-      _pinnedLatitude = latitude;
-      _pinnedLongitude = longitude;
-      _locationController.text =
-          '$label (${latitude.toStringAsFixed(6)}, '
-          '${longitude.toStringAsFixed(6)})';
+      _pinnedLatitude = location.latitude;
+      _pinnedLongitude = location.longitude;
+      _locationController.text = 'Selected map location';
     });
   }
 
@@ -1175,70 +1147,28 @@ class _SubmissionWizardScreenState
           ),
           const SizedBox(height: 8),
           const Text(
-            'Tap the campus image to place a pin. Coordinates are approximate.',
+            'Tap the map to pin the exact location where the item was lost or found.',
             style: TextStyle(color: Colors.grey, fontSize: 16),
           ),
           const SizedBox(height: 24),
           ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: AspectRatio(
-              aspectRatio: CampusLocation.campusImageAspectRatio,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  return GestureDetector(
-                    onTapDown: (details) {
-                      HapticFeedback.selectionClick();
-                      _updatePinnedLocation(
-                        details.localPosition,
-                        constraints.biggest,
-                      );
-                    },
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.asset(
-                          'assets/images/campus-map.jpg',
-                          fit: BoxFit.fill,
-                        ),
-                        Container(color: Colors.black.withValues(alpha: 0.08)),
-                        Positioned(
-                          left:
-                              _pinnedMapPosition.dx * constraints.maxWidth - 14,
-                          top:
-                              _pinnedMapPosition.dy * constraints.maxHeight -
-                              34,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  'Pinned',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: _themeColor,
-                                  ),
-                                ),
-                              ),
-                              Icon(
-                                Icons.location_on,
-                                size: 30,
-                                color: _themeColor,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
+            child: SizedBox(
+              height: 340,
+              child: LeafletMapView(
+                items: const [],
+                currentLocation: null,
+                onCurrentLocationRequested: () {},
+                onFullscreenChanged: (_) {},
+                onItemSelected: (_) {},
+                pinSelectionEnabled: true,
+                selectedPin: LocationCoordinates(
+                  latitude: _pinnedLatitude,
+                  longitude: _pinnedLongitude,
+                ),
+                onPinSelected: (location) {
+                  HapticFeedback.selectionClick();
+                  _updatePinnedLocation(location);
                 },
               ),
             ),
@@ -1260,8 +1190,8 @@ class _SubmissionWizardScreenState
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '${_pinnedLatitude.toStringAsFixed(6)}° N, '
-                    '${_pinnedLongitude.toStringAsFixed(6)}° E',
+                    '${_pinnedLatitude.toStringAsFixed(6)}, '
+                    '${_pinnedLongitude.toStringAsFixed(6)}',
                     style: const TextStyle(
                       color: AppColors.deepNavy,
                       fontWeight: FontWeight.w600,
@@ -1276,7 +1206,6 @@ class _SubmissionWizardScreenState
             onPressed: () {
               HapticFeedback.selectionClick();
               setState(() {
-                _pinnedMapPosition = const Offset(0.5, 0.5);
                 _pinnedLatitude = CampusLocation.pinLatitude;
                 _pinnedLongitude = CampusLocation.pinLongitude;
                 _locationController.text =

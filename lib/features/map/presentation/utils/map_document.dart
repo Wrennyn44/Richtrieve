@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../../data/map_location.dart';
+import '../../data/repositories/location_repository.dart';
 import '../../../feed/data/models/item_model.dart';
 
 String encodeMapReports(List<ItemModel> items) {
@@ -10,6 +11,7 @@ String encodeMapReports(List<ItemModel> items) {
     items
         .where(
           (item) =>
+              item.approvalStatus == 'approved' &&
               item.latitude.isFinite &&
               item.longitude.isFinite &&
               item.latitude >= -90 &&
@@ -25,6 +27,9 @@ String encodeMapReports(List<ItemModel> items) {
             'category': item.category,
             'type': item.type == ItemType.lost ? 'lost' : 'found',
             'location': item.locationName,
+            'image': item.imageUrl,
+            'date': item.reportedAt.toIso8601String(),
+            'status': item.isResolved ? 'Resolved' : 'Open',
             'lat': item.latitude,
             'lon': item.longitude,
           },
@@ -50,11 +55,27 @@ Future<String> _loadCampusImageDataUrl() {
       );
 }
 
-Future<String> buildLeafletDocument(List<ItemModel> items) async {
+Future<String> buildLeafletDocument(
+  List<ItemModel> items, {
+  bool pinSelectionEnabled = false,
+  LocationCoordinates? selectedPin,
+}) async {
   final template = await rootBundle.loadString('assets/map/map.html');
   final campusImageDataUrl = await _loadCampusImageDataUrl();
   return template
       .replaceFirst('__REPORTS_JSON__', encodeMapReports(items))
+      .replaceFirst(
+        '__PIN_SELECTION_ENABLED__',
+        jsonEncode(pinSelectionEnabled),
+      )
+      .replaceFirst(
+        '__SELECTED_PIN_JSON__',
+        jsonEncode(
+          selectedPin == null
+              ? null
+              : [selectedPin.latitude, selectedPin.longitude],
+        ),
+      )
       .replaceAll('__CAMPUS_IMAGE_DATA__', campusImageDataUrl)
       .replaceAll('__CAMPUS_NAME__', CampusLocation.name)
       .replaceAll('__CAMPUS_PLUS_CODE__', CampusLocation.plusCode)

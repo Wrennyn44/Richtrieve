@@ -9,6 +9,7 @@ class AdminItemRecord {
     required this.studentIdName,
     required this.studentIdImageUrl,
     required this.reporterEmail,
+    required this.approvalStatus,
   });
 
   final ItemModel item;
@@ -16,17 +17,29 @@ class AdminItemRecord {
   final String studentIdName;
   final String? studentIdImageUrl;
   final String reporterEmail;
+  final String approvalStatus;
 
   factory AdminItemRecord.fromFirestore(
-    DocumentSnapshot<Map<String, dynamic>> document,
-  ) {
+    DocumentSnapshot<Map<String, dynamic>> document, [
+    Map<String, dynamic>? identityData,
+  ]) {
     final data = document.data() ?? const <String, dynamic>{};
+    final identity = identityData ?? const <String, dynamic>{};
     return AdminItemRecord(
       item: ItemModel.fromFirestore(document),
-      identityStatus: _string(data['identity_status'], 'Not submitted'),
-      studentIdName: _string(data['student_id_name'], ''),
-      studentIdImageUrl: data['student_id_image_url'] as String?,
-      reporterEmail: _string(data['gmail_address'], ''),
+      identityStatus: _string(
+        identity['status'] ?? data['identity_status'],
+        'Not submitted',
+      ),
+      studentIdName: _string(
+        identity['studentIdName'] ?? data['student_id_name'],
+        '',
+      ),
+      studentIdImageUrl:
+          identity['studentIdImageUrl'] as String? ??
+          data['student_id_image_url'] as String?,
+      reporterEmail: _string(identity['email'] ?? data['gmail_address'], ''),
+      approvalStatus: _string(data['approvalStatus'], 'pending'),
     );
   }
 

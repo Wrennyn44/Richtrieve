@@ -9,6 +9,8 @@ import '../../features/admin/screens/admin_dashboard_screen.dart'
     deferred as admin_dashboard_screen;
 import '../../features/admin/screens/admin_items_screen.dart'
     deferred as admin_items_screen;
+import '../../features/admin/screens/admin_map_verification_screen.dart'
+    deferred as admin_map_verification_screen;
 import '../../features/admin/screens/admin_profile_screen.dart'
     deferred as admin_profile_screen;
 import '../../features/admin/screens/admin_reports_screen.dart'
@@ -255,6 +257,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               loadLibrary: admin_verification_screen.loadLibrary,
               builder: (_) =>
                   admin_verification_screen.AdminVerificationScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/map-verification',
+            name: 'admin-map-verification',
+            builder: (_, _) => _DeferredRouteWidget(
+              loadLibrary: admin_map_verification_screen.loadLibrary,
+              builder: (_) =>
+                  admin_map_verification_screen.AdminMapVerificationScreen(),
             ),
           ),
           GoRoute(

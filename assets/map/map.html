@@ -12,6 +12,7 @@
     crossorigin=""
   >
   <style>:root{color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--panel:rgba(7,12,27,.90);--panel-border:rgba(181,157,255,.25);--text:#f8f7ff;--muted:#b7bfd3;--accent:#a98bff;--accent-strong:#784bff;--shadow:0 18px 48px rgba(1,4,17,.42)}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body,#map{width:100%;height:100%;margin:0;overflow:hidden}body{background:#080d1b;color:var(--text)}body.map-fullscreen{position:fixed;z-index:9999;inset:0}#map{background:#111827}.sidebar-toggle{position:absolute;z-index:1050;top:max(18px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));display:grid;width:46px;height:46px;place-items:center;border:1px solid rgba(207,194,255,.26);border-radius:16px;color:var(--text);background:rgba(8,13,29,.88);box-shadow:0 8px 24px rgba(1,4,16,.36),inset 0 1px rgba(255,255,255,.06);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);cursor:pointer;transition:background .2s ease,transform .2s ease,border-color .2s ease,opacity .2s ease}.sidebar-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.sidebar-toggle:hover{border-color:rgba(184,159,255,.72);background:rgba(37,26,73,.94)}.sidebar-toggle:active{transform:scale(.94)}.sidebar-toggle:focus-visible,.sidebar-close:focus-visible,.sidebar-btn:focus-visible,.layer-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.sidebar-open .sidebar-toggle{opacity:0;pointer-events:none;transform:scale(.9)}.map-sidebar{position:absolute;z-index:1060;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:min(244px,calc(100vw - 28px));display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:22px;color:var(--text);background:linear-gradient(145deg,rgba(10,15,33,.95),rgba(8,12,27,.88));border:1px solid var(--panel-border);box-shadow:var(--shadow),inset 0 1px rgba(255,255,255,.06);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);overflow-y:auto;opacity:0;pointer-events:none;transform:translateX(18px);transition:opacity .22s ease,transform .22s ease}.sidebar-open .map-sidebar{opacity:1;pointer-events:auto;transform:translateX(0)}.sidebar-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.1)}.sidebar-title{font-size:13px;font-weight:800;letter-spacing:.2px}.sidebar-close{display:grid;width:34px;height:34px;place-items:center;border:1px solid rgba(207,194,255,.2);border-radius:11px;color:var(--text);background:rgba(255,255,255,.05);cursor:pointer}.sidebar-close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.sidebar-close:hover{background:rgba(120,75,255,.28);border-color:rgba(184,159,255,.6)}.sidebar-section-label{color:var(--muted);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-top:2px}.sidebar-actions{display:flex;flex-direction:column;gap:7px}.sidebar-zoom-row{display:grid;grid-template-columns:1fr 1fr;gap:7px}.sidebar-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 12px;border:1px solid rgba(207,194,255,.18);border-radius:13px;color:var(--text);background:rgba(255,255,255,.04);font-size:12px;font-weight:650;cursor:pointer;transition:background .18s ease,border-color .18s ease,transform .18s ease}.sidebar-zoom-row .sidebar-btn{justify-content:center;gap:6px;padding:0 8px}.sidebar-btn svg{width:17px;height:17px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}.sidebar-btn:hover{border-color:rgba(184,159,255,.68);background:rgba(37,26,73,.9)}.sidebar-btn:active{transform:scale(.97)}.sidebar-btn[aria-pressed="true"]{border-color:var(--accent);color:#fff;background:rgba(120,75,255,.52)}.tilt-badge{display:inline-grid;width:18px;height:18px;place-items:center;font-size:10px;font-weight:800;color:#d8ccff}.layer-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.layer-button{min-height:36px;padding:0 10px;border:1px solid rgba(207,194,255,.16);border-radius:11px;color:var(--text);background:rgba(255,255,255,.04);font-size:11px;font-weight:700;cursor:pointer;transition:background .18s ease,border-color .18s ease}.layer-button:hover{border-color:rgba(184,159,255,.68);background:rgba(37,26,73,.88)}.layer-button[aria-pressed="true"]{border-color:transparent;color:#fff;background:linear-gradient(135deg,#7652ef,#5631c5)}.leaflet-control-attribution{max-width:min(82vw,480px);border-radius:9px 0 0 0;color:#e2e8f0 !important;background:rgba(7,12,27,.78) !important;font-size:9px !important}.leaflet-control-attribution a{color:#c4b5fd !important}.report-pin{width:18px;height:18px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 4px rgba(255,255,255,.15),0 2px 8px rgba(0,0,0,.6)}.report-pin.lost{background:#ef5268}.report-pin.found{background:#21b88b}.leaflet-popup-content-wrapper,.leaflet-popup-tip{color:#f8fafc;background:#101629}.leaflet-popup-content{min-width:190px;margin:12px 14px}.popup-title{margin:0 0 7px;color:#fff;font-size:14px;font-weight:800}.popup-line{margin:4px 0;color:#cbd5e1;font-size:12px;line-height:1.4}.popup-action{margin-top:9px;padding:7px 10px;border:0;border-radius:8px;color:#fff;background:#7048e8;font-weight:700;cursor:pointer}.tile-error{position:absolute;z-index:1100;right:14px;bottom:max(18px,env(safe-area-inset-bottom));left:14px;display:none;padding:11px 14px;border:1px solid rgba(248,113,113,.45);border-radius:12px;color:#fee2e2;background:rgba(127,29,29,.94);font-size:12px;text-align:center}.tile-error.visible{display:block}.map-loading{position:absolute;z-index:850;top:50%;left:50%;display:flex;align-items:center;gap:10px;padding:12px 16px;border:1px solid var(--panel-border);border-radius:14px;color:#fff;background:var(--panel);box-shadow:var(--shadow);transform:translate(-50%,-50%);font-size:12px;pointer-events:none}.map-loading.hidden{display:none}.loading-spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,.25);border-top-color:var(--accent);border-radius:50%;animation:spin .75s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}</style>
+  <style>.popup-image{display:block;width:100%;max-height:140px;margin:0 0 8px;border-radius:8px;object-fit:cover}</style>
 </head>
 <body>
   <div id="map" role="application" aria-label="Interactive satellite map of Richwell Colleges"></div>
@@ -90,6 +91,8 @@
       const CAMPUS = [__CAMPUS_PIN_LATITUDE__, __CAMPUS_PIN_LONGITUDE__];
       const INITIAL_ZOOM = __INITIAL_ZOOM__;
       const reports = __REPORTS_JSON__;
+      const pinSelectionEnabled = __PIN_SELECTION_ENABLED__;
+      const initialSelectedPin = __SELECTED_PIN_JSON__;
       const errorNotice = document.getElementById('tile-error');
       const mapLoading = document.getElementById('map-loading');
       const hideMapLoading = () => mapLoading.classList.add('hidden');
@@ -297,6 +300,41 @@
         iconAnchor: [9, 9]
       });
       let userMarker;
+      let selectedPinMarker;
+      const selectedPinIcon = L.divIcon({
+        className: '',
+        html: '<div style="width:22px;height:22px;border:3px solid white;border-radius:50% 50% 50% 0;background:#8b5cf6;box-shadow:0 2px 8px #000;transform:rotate(-45deg)"></div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 20]
+      });
+      window.showSelectedPin = (latitude, longitude, notify = false) => {
+        const lat = Number(latitude);
+        const lng = Number(longitude);
+        if (!Number.isFinite(lat) || lat < -90 || lat > 90 ||
+            !Number.isFinite(lng) || lng < -180 || lng > 180) return;
+        if (selectedPinMarker) map.removeLayer(selectedPinMarker);
+        selectedPinMarker = L.marker([lat, lng], {
+          icon: selectedPinIcon,
+          title: 'Selected report location'
+        }).addTo(map);
+        if (notify) {
+          notifyFlutter('pin_selected', { latitude: lat, longitude: lng });
+        }
+      };
+      if (Array.isArray(initialSelectedPin)) {
+        window.showSelectedPin(initialSelectedPin[0], initialSelectedPin[1]);
+      }
+      if (pinSelectionEnabled) {
+        map.on('click', (event) => {
+          window.showSelectedPin(event.latlng.lat, event.latlng.lng, true);
+        });
+        window.addEventListener('message', (event) => {
+          if (event.source !== window.parent || !event.data ||
+              event.data.source !== 'richtrieve-campus-map' ||
+              event.data.event !== 'set_selected_pin') return;
+          window.showSelectedPin(event.data.latitude, event.data.longitude);
+        });
+      }
       window.showCurrentLocation = (latitude, longitude) => {
         const point = [Number(latitude), Number(longitude)];
         if (!Number.isFinite(point[0]) || !Number.isFinite(point[1])) return;
@@ -310,6 +348,13 @@
 
       function makeReportPopup(item) {
         const card = document.createElement('div');
+        if (typeof item.image === 'string' && item.image.startsWith('https://')) {
+          const image = document.createElement('img');
+          image.className = 'popup-image';
+          image.src = item.image;
+          image.alt = item.title ? `${item.title} image` : 'Reported item image';
+          card.append(image);
+        }
         const title = document.createElement('div');
         title.className = 'popup-title';
         title.textContent = item.title || 'Reported item';
@@ -319,7 +364,15 @@
         const location = document.createElement('div');
         location.className = 'popup-line';
         location.textContent = item.location || '';
-        card.append(title, category, location);
+        const date = document.createElement('div');
+        date.className = 'popup-line';
+        date.textContent = item.date
+          ? new Date(item.date).toLocaleDateString()
+          : '';
+        const status = document.createElement('div');
+        status.className = 'popup-line';
+        status.textContent = `Status: ${item.status || 'Open'}`;
+        card.append(title, category, location, date, status);
         if (item.description) {
           const description = document.createElement('div');
           description.className = 'popup-line';

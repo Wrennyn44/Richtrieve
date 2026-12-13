@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "provision": "node provision-admin.mjs",
+    "set-role": "node set-user-role.mjs",
+    "backfill-usernames": "node backfill-usernames.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.6.0"
+  }
+}

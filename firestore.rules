@@ -1,0 +1,202 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.get('admin', false) == true;
+    }
+
+    function canSubmitReports() {
+      return isAdmin()
+        || (signedIn()
+          && request.auth.token.get('role', 'student') in ['student', 'teacher']);
+    }
+
+    function validCoordinates(data) {
+      return data.latitude is number
+        && data.latitude >= -90
+        && data.latitude <= 90
+        && data.longitude is number
+        && data.longitude >= -180
+        && data.longitude <= 180;
+    }
+
+    function hasMatchingModerationEvent(itemId) {
+      let eventPath = /databases/$(database)/documents/items/$(itemId)/moderationEvents/$(request.resource.data.moderationEventId);
+      return isAdmin()
+        && request.resource.data.moderatedBy == request.auth.uid
+        && request.resource.data.moderatedAt == request.time
+        && request.resource.data.moderationAction in ['approve', 'reject', 'edit', 'remove']
+        && request.resource.data.moderationEventId is string
+        && (request.resource.data.moderationAction in ['reject', 'remove']
+          || (validCoordinates(request.resource.data)
+            && request.resource.data.locationName is string
+            && request.resource.data.locationName.size() <= 300))
+        && !request.resource.data.keys().hasAny([
+          'full_name', 'gmail_address', 'student_id_name',
+          'student_id_image_url', 'student_id_image_key', 'identity_status'
+        ])
+        && (
+          (request.resource.data.moderationAction == 'approve'
+            && request.resource.data.approvalStatus == 'approved')
+          || (request.resource.data.moderationAction == 'reject'
+            && request.resource.data.approvalStatus == 'rejected')
+          || (request.resource.data.moderationAction == 'remove'
+            && request.resource.data.approvalStatus == 'removed')
+          || (request.resource.data.moderationAction == 'edit'
+            && request.resource.data.get('approvalStatus', 'pending')
+              == resource.data.get('approvalStatus', 'pending'))
+        )
+        && existsAfter(eventPath)
+        && getAfter(eventPath).data.actorUid == request.auth.uid
+        && getAfter(eventPath).data.action == request.resource.data.moderationAction
+        && getAfter(eventPath).data.createdAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == userId);
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'id', 'name', 'email', 'username', 'usernameLower', 'studentId',
+          'avatarUrl', 'itemsReportedCount', 'itemsFoundCount', 'createdAt',
+          'updatedAt', 'role'
+        ])
+        && request.resource.data.get('id', userId) == userId
+        && (!request.resource.data.keys().hasAny(['role'])
+          || request.resource.data.role == 'Student');
+      allow update: if isAdmin()
+        || (signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.get('id', userId) == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'id', 'name', 'email', 'username', 'usernameLower', 'studentId',
+            'avatarUrl', 'itemsReportedCount', 'itemsFoundCount', 'updatedAt'
+          ]));
+      allow delete: if isAdmin();
+    }
+
+    match /username_directory/{usernameLower} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'email'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.get('email', '')
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.usernameLower == usernameLower;
+      allow update: if isAdmin()
+        || (signedIn()
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'email'])
+          && request.resource.data.email == request.auth.token.get('email', '')
+          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.usernameLower == usernameLower);
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    match /items/{itemId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid)
+        || resource.data.approvalStatus == 'approved';
+
+      allow create: if canSubmitReports()
+        && request.resource.data.keys().hasAll([
+          'id', 'title', 'description', 'category', 'type', 'locationName',
+          'latitude', 'longitude', 'reportedAt', 'userId', 'approvalStatus',
+          'status', 'isResolved'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'title', 'description', 'category', 'type', 'is_lost',
+          'imageUrl', 'locationName', 'latitude', 'longitude', 'distanceMiles',
+          'reportedAt', 'userId', 'userName', 'isResolved', 'status',
+          'approvalStatus'
+        ])
+        && request.resource.data.id == itemId
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 2000
+        && request.resource.data.category is string
+        && request.resource.data.type in ['lost', 'found']
+        && request.resource.data.locationName is string
+        && request.resource.data.locationName.size() <= 300
+        && validCoordinates(request.resource.data)
+        && request.resource.data.reportedAt == request.time
+        && request.resource.data.approvalStatus == 'pending'
+        && request.resource.data.status == 'open'
+        && request.resource.data.isResolved == false;
+
+      allow update: if isAdmin()
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'approvalStatus', 'title', 'description', 'category', 'type',
+            'locationName', 'latitude', 'longitude', 'imageUrl'
+          ])
+          || hasMatchingModerationEvent(itemId)
+        )
+        || (signedIn()
+          && resource.data.userId == request.auth.uid
+          && resource.data.get('approvalStatus', 'pending') == 'pending'
+          && request.resource.data.get('approvalStatus', 'pending') == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title', 'description', 'category', 'type', 'is_lost',
+            'locationName', 'latitude', 'longitude', 'imageUrl'
+          ])
+          && validCoordinates(request.resource.data));
+
+      allow delete: if false;
+
+      match /moderationEvents/{eventId} {
+        allow read: if isAdmin();
+        allow create: if isAdmin()
+          && request.resource.data.keys().hasOnly([
+            'itemId', 'actorUid', 'action', 'changes', 'reason', 'createdAt'
+          ])
+          && request.resource.data.itemId == itemId
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.action in ['approve', 'reject', 'edit', 'remove']
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /identity_verifications/{itemId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isAdmin()
+        || (canSubmitReports()
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.itemId == itemId
+          && request.resource.data.status == 'pending'
+          && request.resource.data.email == request.auth.token.get('email', '')
+          && getAfter(/databases/$(database)/documents/items/$(itemId)).data.userId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/items/$(itemId)).data.approvalStatus == 'pending'
+          && request.resource.data.keys().hasOnly([
+            'itemId', 'userId', 'fullName', 'email', 'studentIdName',
+            'studentIdImageUrl', 'studentIdImageKey', 'status', 'submittedAt'
+          ]));
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /claims/{claimId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.claimantId == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.claimantId == request.auth.uid
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.ownershipDetails is string
+        && request.resource.data.ownershipDetails.size() >= 8
+        && exists(/databases/$(database)/documents/items/$(request.resource.data.itemId))
+        && get(/databases/$(database)/documents/items/$(request.resource.data.itemId)).data.get('approvalStatus', 'pending') == 'approved'
+        && get(/databases/$(database)/documents/items/$(request.resource.data.itemId)).data.userId != request.auth.uid;
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+  }
+}

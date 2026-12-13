@@ -51,14 +51,42 @@ displaying any admin screens. Assign or revoke this claim only from a trusted
 Firebase Admin SDK environment; never set administrator access from the client
 application.
 
-The panel reads the existing `users` and `items` collections. Student identity
-reviews update `identity_status` on an item. Ownership claims submitted from an
-item's claim form are stored in the `claims` collection with `status`,
-`claimantId`, `itemId`, `ownershipDetails`, and `submittedAt` fields.
+Reports are created with `approvalStatus: pending` and are excluded from public
+feed/map queries until an administrator approves them. The map listens to the
+approved report query and refreshes as Firestore changes. Map approval, rejection,
+location corrections, and removal are recorded under each item's
+`moderationEvents` subcollection. Removal is a soft removal so the audit history
+is retained. Identity-verification data is stored separately in the
+admin/owner-readable `identity_verifications` collection.
 
-This repository does not include Firestore or Storage security rules. The
-client-side route guard is not a substitute for backend authorization: configure
-Firestore rules to require the `admin` custom claim for admin reads and review
-actions, and to limit claim creation to the signed-in claimant. Ensure Storage
-rules protect student ID images as well. Admin operations will show a
-permission error until the deployed Firebase rules allow them.
+The Firebase security rules are in `firestore.rules` and `storage.rules`, wired
+through `firebase.json`. Students (the default role) and teachers can submit
+reports; only trusted Firebase custom claims can grant teacher or administrator
+roles. Only `admin: true` permits moderation. Before deploying the rules, use
+the Admin SDK username-index migration described below so existing username
+logins continue to work. Firestore records without an approval status appear in
+the admin map-verification queue and remain hidden from the public map/feed
+until reviewed.
+
+For provisioning and role management, use
+`scripts/admin-provision/` from a trusted machine with Node.js 22+ and
+Firebase Admin SDK credentials with Authentication and Firestore permissions.
+Set `$env:GOOGLE_APPLICATION_CREDENTIALS` and, if needed,
+`$env:FIREBASE_PROJECT_ID` in PowerShell, then run `npm install` in that
+directory. Run `npm run backfill-usernames` once before the rules deployment.
+Set `$env:TARGET_USER_UID` and `$env:TARGET_USER_ROLE` (`student`, `teacher`, or
+`administrator`) and run `npm run set-role` to assign a role. Role changes are
+confirmed interactively; the user must sign out and back in to refresh claims.
+
+To provision an administrator account, set `$env:ADMIN_EMAIL` and
+`$env:ADMIN_USERNAME`, then run `npm run provision`. It creates the Auth user if
+needed, prompts for a new-account password with hidden input, writes the user
+profile and username index, and assigns the administrator claim. It does not
+reset an existing account's password. Never commit service-account credentials
+or passwords.
+
+Deploy the backend rules from the repository root with
+`firebase deploy --project richtrieve --only firestore:rules,storage`. The
+Flutter admin route guard is only a UX layer; Firestore and Storage rules
+enforce permissions on backend requests. This workspace has not deployed rules
+or provisioned users in the live Firebase project.

@@ -17,6 +17,7 @@ class ItemModel {
   final String userId;
   final String userName;
   final bool isResolved;
+  final String approvalStatus;
 
   const ItemModel({
     required this.id,
@@ -33,15 +34,14 @@ class ItemModel {
     required this.userId,
     this.userName = 'Community Member',
     this.isResolved = false,
+    this.approvalStatus = 'pending',
   });
 
   factory ItemModel.fromJson(Map<String, dynamic> json) {
     final rawType = json['type'] as String?;
     final type = rawType != null
         ? (rawType == 'lost' ? ItemType.lost : ItemType.found)
-        : ((json['is_lost'] as bool? ?? true)
-              ? ItemType.lost
-              : ItemType.found);
+        : ((json['is_lost'] as bool? ?? true) ? ItemType.lost : ItemType.found);
 
     return ItemModel(
       id: json['id'] as String? ?? '',
@@ -63,8 +63,8 @@ class ItemModel {
           json['userName'] as String? ??
           json['full_name'] as String? ??
           'Community Member',
-      isResolved:
-          json['isResolved'] as bool? ?? (json['status'] == 'resolved'),
+      isResolved: json['isResolved'] as bool? ?? (json['status'] == 'resolved'),
+      approvalStatus: json['approvalStatus'] as String? ?? 'pending',
     );
   }
 
@@ -99,6 +99,7 @@ class ItemModel {
       'userId': userId,
       'userName': userName,
       'isResolved': isResolved,
+      'approvalStatus': approvalStatus,
     };
   }
 }

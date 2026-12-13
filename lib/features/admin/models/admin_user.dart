@@ -38,7 +38,7 @@ class AdminUser {
             ? data['itemsFoundCount'] as int
             : 0,
       ),
-      role: data['role'] is String ? data['role'] as String : 'Member',
+      role: data['role'] is String ? data['role'] as String : 'Student',
       status: data['accountStatus'] is String
           ? data['accountStatus'] as String
           : 'Active',

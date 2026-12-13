@@ -14,6 +14,9 @@ class LeafletMapView extends StatefulWidget {
     required this.onCurrentLocationRequested,
     required this.onFullscreenChanged,
     required this.onItemSelected,
+    required this.pinSelectionEnabled,
+    required this.selectedPin,
+    required this.onPinSelected,
     super.key,
   });
 
@@ -22,6 +25,9 @@ class LeafletMapView extends StatefulWidget {
   final VoidCallback onCurrentLocationRequested;
   final ValueChanged<bool> onFullscreenChanged;
   final ValueChanged<String> onItemSelected;
+  final bool pinSelectionEnabled;
+  final LocationCoordinates? selectedPin;
+  final ValueChanged<LocationCoordinates>? onPinSelected;
 
   @override
   State<LeafletMapView> createState() => _LeafletMapViewState();
@@ -59,6 +65,17 @@ class _LeafletMapViewState extends State<LeafletMapView> {
         '${newLocation.longitude});',
       );
     }
+
+    final oldPin = oldWidget.selectedPin;
+    final newPin = widget.selectedPin;
+    if (_controllerReady &&
+        newPin != null &&
+        (oldPin?.latitude != newPin.latitude ||
+            oldPin?.longitude != newPin.longitude)) {
+      _controller.runJavaScript(
+        'window.showSelectedPin(${newPin.latitude}, ${newPin.longitude});',
+      );
+    }
   }
 
   Future<void> _initializeMap() async {
@@ -91,7 +108,11 @@ class _LeafletMapViewState extends State<LeafletMapView> {
         _errorMessage = null;
       });
       await _controller.loadHtmlString(
-        await buildLeafletDocument(widget.items),
+        await buildLeafletDocument(
+          widget.items,
+          pinSelectionEnabled: widget.pinSelectionEnabled,
+          selectedPin: widget.selectedPin,
+        ),
       );
       _loadedItems = itemsJson;
       if (mounted) {
@@ -139,6 +160,18 @@ class _LeafletMapViewState extends State<LeafletMapView> {
         case 'item_clicked':
           final itemId = data['id']?.toString();
           if (itemId != null) widget.onItemSelected(itemId);
+          break;
+        case 'pin_selected':
+          final latitude = data['latitude'];
+          final longitude = data['longitude'];
+          if (latitude is num && longitude is num) {
+            widget.onPinSelected?.call(
+              LocationCoordinates(
+                latitude: latitude.toDouble(),
+                longitude: longitude.toDouble(),
+              ),
+            );
+          }
           break;
       }
     } on FormatException catch (error) {

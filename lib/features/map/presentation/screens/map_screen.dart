@@ -35,7 +35,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   @override
   Widget build(BuildContext context) {
     final mapState = ref.watch(mapProvider);
-    final itemsAsync = ref.watch(feedItemsProvider);
+    final itemsAsync = ref.watch(allItemsStreamProvider);
+    final approvedItems = itemsAsync.valueOrNull
+        ?.where((item) => item.approvalStatus == 'approved')
+        .toList();
 
     return Scaffold(
       backgroundColor: AppColors.deepNavy,
@@ -43,7 +46,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         fit: StackFit.expand,
         children: [
           LeafletMapView(
-            items: itemsAsync.valueOrNull ?? const [],
+            items: approvedItems ?? const [],
             currentLocation: mapState.userLocation,
             onCurrentLocationRequested: _requestCurrentLocation,
             onFullscreenChanged: (isFullscreen) {

@@ -48,6 +48,8 @@ void main() {
       expect(document, isNot(contains('ol.js')));
       expect(document, isNot(contains('campus.jpg')));
       expect(document, isNot(contains('__REPORTS_JSON__')));
+      expect(document, isNot(contains('__PIN_SELECTION_ENABLED__')));
+      expect(document, isNot(contains('__SELECTED_PIN_JSON__')));
     },
   );
 
@@ -60,6 +62,7 @@ void main() {
         description: 'Report details',
         category: 'Other',
         type: ItemType.lost,
+        approvalStatus: 'approved',
         locationName: 'Campus',
         latitude: 14.9,
         longitude: 120.8,
@@ -73,6 +76,62 @@ void main() {
       expect(document, isNot(contains('</script><img src=x>')));
     },
   );
+
+  test(
+    'public map data excludes pending reports and includes marker details',
+    () {
+      final pending = ItemModel(
+        id: 'pending-1',
+        title: 'Private pending report',
+        description: '',
+        category: 'Other',
+        type: ItemType.found,
+        locationName: 'Campus',
+        latitude: 14.9,
+        longitude: 120.8,
+        reportedAt: DateTime.utc(2026),
+        userId: 'user-1',
+      );
+      final approved = ItemModel(
+        id: 'approved-1',
+        title: 'Approved report',
+        description: 'Blue water bottle',
+        category: 'Other',
+        type: ItemType.found,
+        imageUrl: 'https://example.com/item.jpg',
+        locationName: 'Library',
+        latitude: 14.91,
+        longitude: 120.89,
+        reportedAt: DateTime.utc(2026, 1, 2),
+        userId: 'user-2',
+        approvalStatus: 'approved',
+      );
+
+      final encoded = encodeMapReports([pending, approved]);
+
+      expect(encoded, contains('Approved report'));
+      expect(encoded, contains('https://example.com/item.jpg'));
+      expect(encoded, contains('Blue water bottle'));
+      expect(encoded, contains('2026-01-02'));
+      expect(encoded, isNot(contains('Private pending report')));
+    },
+  );
+
+  test('Leaflet map supports precise pin selection mode', () async {
+    final document = await buildLeafletDocument(
+      const [],
+      pinSelectionEnabled: true,
+      selectedPin: const LocationCoordinates(
+        latitude: 14.91,
+        longitude: 120.89,
+      ),
+    );
+
+    expect(document, contains('const pinSelectionEnabled = true;'));
+    expect(document, contains('const initialSelectedPin = [14.91,120.89];'));
+    expect(document, contains("map.on('click'"));
+    expect(document, contains("notifyFlutter('pin_selected'"));
+  });
 
   test('location is requested only after the user asks for it', () async {
     final repository = _TestLocationRepository();
