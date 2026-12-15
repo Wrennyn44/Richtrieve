@@ -1,14 +1,11 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/models/item_model.dart';
 import '../../data/repositories/item_repository.dart';
 
 final itemRepositoryProvider = Provider<ItemRepository>((ref) {
-  if (Firebase.apps.isEmpty) {
-    return FakeItemRepository();
-  }
-  return FirestoreItemRepository();
+  return SupabaseItemRepository(client: Supabase.instance.client);
 });
 
 // Toggle between Lost and Found (null represents All)
@@ -20,7 +17,7 @@ final selectedCategoryProvider = StateProvider<String>((ref) => 'All');
 // Search query
 final feedSearchQueryProvider = StateProvider<String>((ref) => '');
 
-/// Single shared Firestore stream so filter changes and tabs reuse one listener.
+/// One shared Supabase stream lets filters and tabs reuse a single subscription.
 final allItemsStreamProvider = StreamProvider<List<ItemModel>>((ref) {
   final repository = ref.watch(itemRepositoryProvider);
   return repository.watchItems();

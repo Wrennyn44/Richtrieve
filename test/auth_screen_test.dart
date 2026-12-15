@@ -21,7 +21,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: LoginScreen())),
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        ],
+        child: const MaterialApp(home: LoginScreen()),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -39,7 +44,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: RegisterScreen())),
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        ],
+        child: const MaterialApp(home: RegisterScreen()),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -174,6 +184,21 @@ void main() {
   );
 
   test(
+    'password recovery updates the password on the active session',
+    () async {
+      final repository = _PasswordUpdateRepository();
+      final notifier = AuthNotifier(repository);
+      addTearDown(notifier.dispose);
+
+      final updated = await notifier.updatePassword(password: 'new-password');
+
+      expect(updated, isTrue);
+      expect(repository.updatedPassword, 'new-password');
+      expect(notifier.state.infoMessage, 'Your password has been updated.');
+    },
+  );
+
+  test(
     'a failed profile write is retried at the next successful sign-in',
     () async {
       SharedPreferences.setMockInitialValues({});
@@ -252,7 +277,7 @@ void main() {
     );
   });
 
-  testWidgets('verify email screen checks Firebase link verification', (
+  testWidgets('verify email screen checks Supabase link verification', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 740);
@@ -372,4 +397,13 @@ class _CreatedAccountRecoveryRepository extends FakeAuthRepository {
     username: 'jane_doe',
     studentId: '12345',
   );
+}
+
+class _PasswordUpdateRepository extends FakeAuthRepository {
+  String? updatedPassword;
+
+  @override
+  Future<void> updatePassword({required String password}) async {
+    updatedPassword = password;
+  }
 }

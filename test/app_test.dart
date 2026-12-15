@@ -1,15 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:my_app/app.dart';
 import 'package:my_app/core/routing/app_router.dart';
+import 'package:my_app/features/auth/data/repositories/auth_repository.dart';
+import 'package:my_app/features/auth/presentation/state/auth_provider.dart';
+import 'package:my_app/features/feed/data/repositories/item_repository.dart';
+import 'package:my_app/features/feed/presentation/state/feed_provider.dart';
 import 'package:my_app/features/home/presentation/screens/home_screen.dart';
+import 'package:my_app/features/profile/data/repositories/user_repository.dart';
+import 'package:my_app/features/profile/presentation/state/profile_provider.dart';
 import 'package:my_app/features/profile/presentation/screens/settings_screen.dart';
+import 'package:my_app/shared/models/user_model.dart';
 import 'package:my_app/shared/widgets/info_card.dart';
 
 void main() {
   testWidgets('app loads onboarding screen', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: LostAndFoundApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        ],
+        child: const LostAndFoundApp(),
+      ),
+    );
 
     await tester.pumpAndSettle();
 
@@ -17,9 +32,35 @@ void main() {
     expect(find.text('Continue'), findsOneWidget);
   });
 
+  testWidgets('restored authenticated session skips onboarding', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWith(
+            (ref) => _RestoredSessionRepository(),
+          ),
+          itemRepositoryProvider.overrideWithValue(FakeItemRepository()),
+        ],
+        child: const LostAndFoundApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Safe & Private'), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
+  });
+
   testWidgets('feed is empty when there are no reports', (tester) async {
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: HomeScreen())),
+      ProviderScope(
+        overrides: [
+          itemRepositoryProvider.overrideWithValue(FakeItemRepository()),
+        ],
+        child: const MaterialApp(home: HomeScreen()),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -31,7 +72,14 @@ void main() {
     'settings renders combined profile hero, appearance, and logout',
     (tester) async {
       await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: SettingsScreen())),
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+            itemRepositoryProvider.overrideWithValue(FakeItemRepository()),
+            userRepositoryProvider.overrideWithValue(FakeUserRepository()),
+          ],
+          child: const MaterialApp(home: SettingsScreen()),
+        ),
       );
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
@@ -84,7 +132,12 @@ void main() {
   testWidgets('bottom navigation has 4 tabs: Feed, Map, Pending, Settings', (
     tester,
   ) async {
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        itemRepositoryProvider.overrideWithValue(FakeItemRepository()),
+      ],
+    );
     addTearDown(container.dispose);
     final router = container.read(appRouterProvider);
     router.go('/settings');
@@ -103,4 +156,15 @@ void main() {
     expect(find.text('Pending'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
   });
+}
+
+class _RestoredSessionRepository extends FakeAuthRepository {
+  @override
+  Stream<UserModel?> authStateChanges() => Stream.value(
+    const UserModel(
+      id: 'restored-user',
+      name: 'Restored User',
+      email: 'restored@example.com',
+    ),
+  );
 }

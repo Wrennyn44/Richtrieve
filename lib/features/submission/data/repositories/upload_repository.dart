@@ -1,10 +1,9 @@
 import 'dart:typed_data';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../services/r2_storage_api.dart';
+import '../services/supabase_storage_api.dart';
 
 abstract class UploadRepository {
   Future<UploadedAsset> uploadImage(
@@ -22,26 +21,23 @@ abstract class UploadRepository {
   Future<void> submitItem(Map<String, dynamic> record);
 }
 
-class CloudflareUploadRepository implements UploadRepository {
-  final FirebaseFirestore _firestore;
-  final FirebaseAuth _auth;
-  final R2StorageApi _storageApi;
+class SupabaseUploadRepository implements UploadRepository {
+  SupabaseUploadRepository({
+    SupabaseClient? client,
+    SupabaseStorageApi? storageApi,
+  }) : _client = client ?? Supabase.instance.client,
+       _storageApi = storageApi ?? SupabaseStorageApi(client: client);
 
-  CloudflareUploadRepository({
-    FirebaseFirestore? firestore,
-    FirebaseAuth? auth,
-    R2StorageApi? storageApi,
-  }) : _storageApi = storageApi ?? R2StorageApi(),
-       _firestore = firestore ?? FirebaseFirestore.instance,
-       _auth = auth ?? FirebaseAuth.instance;
+  final SupabaseClient _client;
+  final SupabaseStorageApi _storageApi;
 
   Future<UploadedAsset> _uploadBytesOrPath({
-    required R2UploadPurpose purpose,
+    required SupabaseUploadPurpose purpose,
     required String filePath,
     required Uint8List? bytes,
     required String fileName,
   }) async {
-    if (_auth.currentUser == null) {
+    if (_client.auth.currentUser == null) {
       throw StateError('Sign in before uploading report images.');
     }
     final data = bytes ?? await XFile(filePath).readAsBytes();
@@ -59,7 +55,7 @@ class CloudflareUploadRepository implements UploadRepository {
     String? fileName,
   }) {
     return _uploadBytesOrPath(
-      purpose: R2UploadPurpose.itemImage,
+      purpose: SupabaseUploadPurpose.itemImage,
       filePath: filePath,
       bytes: bytes,
       fileName: fileName ?? 'item_photo.jpg',
@@ -73,7 +69,7 @@ class CloudflareUploadRepository implements UploadRepository {
     required String fileName,
   }) {
     return _uploadBytesOrPath(
-      purpose: R2UploadPurpose.studentId,
+      purpose: SupabaseUploadPurpose.studentId,
       filePath: filePath,
       bytes: bytes,
       fileName: fileName,
@@ -82,8 +78,7 @@ class CloudflareUploadRepository implements UploadRepository {
 
   @override
   Future<void> submitItem(Map<String, dynamic> record) async {
-    final user = _auth.currentUser;
-    if (user == null) {
+    if (_client.auth.currentUser == null) {
       throw StateError('Sign in before submitting a report.');
     }
     final latitude = record['latitude'];
@@ -98,52 +93,28 @@ class CloudflareUploadRepository implements UploadRepository {
         longitude > 180) {
       throw ArgumentError('Choose a valid map location before submitting.');
     }
-    final docRef = _firestore.collection('items').doc();
-    final batch = _firestore.batch();
+
     final isLost = record['is_lost'] as bool? ?? true;
-    final fullName = (record['full_name'] as String?)?.trim() ?? '';
-    final userName = fullName.isNotEmpty
-        ? fullName
-        : (user.displayName?.trim().isNotEmpty == true
-              ? user.displayName!.trim()
-              : 'Community Member');
-
-    batch.set(docRef, {
-      'id': docRef.id,
-      'title': record['title'] ?? 'Untitled Item',
-      'description': record['description'] ?? '',
-      'category': record['category'] ?? 'Other',
-      'type': isLost ? 'lost' : 'found',
-      'is_lost': isLost,
-      'imageUrl': record['image_url'],
-      'imageKey': record['image_key'],
-      'locationName': record['location'] ?? 'Campus',
-      'latitude': (record['latitude'] as num?)?.toDouble() ?? 0.0,
-      'longitude': (record['longitude'] as num?)?.toDouble() ?? 0.0,
-      'distanceMiles': 0.2,
-      'reportedAt': FieldValue.serverTimestamp(),
-      'userId': user.uid,
-      'userName': userName,
-      'isResolved': false,
-      'status': 'open',
-      'approvalStatus': 'pending',
-    });
-
-    batch.set(_firestore.collection('identity_verifications').doc(docRef.id), {
-      'itemId': docRef.id,
-      'userId': user.uid,
-      'fullName': fullName,
-      'email': user.email ?? '',
-      'studentIdName': record['student_id_name'] ?? '',
-      'studentIdImageUrl': record['student_id_image_url'],
-      'studentIdImageKey': record['student_id_image_key'],
-      'status': record['identity_status'] ?? 'pending',
-      'submittedAt': FieldValue.serverTimestamp(),
-    });
-
-    batch.set(_firestore.collection('users').doc(user.uid), {
-      'itemsReportedCount': FieldValue.increment(1),
-    }, SetOptions(merge: true));
-    await batch.commit();
+    await _client.rpc(
+      'submit_item',
+      params: {
+        'p_item': {
+          'title': record['title'] ?? 'Untitled Item',
+          'description': record['description'] ?? '',
+          'category': record['category'] ?? 'Other',
+          'type': isLost ? 'lost' : 'found',
+          'image_url': record['image_url'],
+          'image_key': record['image_key'],
+          'location_name': record['location'] ?? 'Campus',
+          'latitude': latitude.toDouble(),
+          'longitude': longitude.toDouble(),
+        },
+        'p_identity': {
+          'full_name': record['full_name'] ?? '',
+          'student_id_name': record['student_id_name'] ?? '',
+          'student_id_image_key': record['student_id_image_key'],
+        },
+      },
+    );
   }
 }

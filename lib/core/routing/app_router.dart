@@ -26,6 +26,7 @@ import '../../features/auth/presentation/screens/login_screen.dart'
 import '../../features/auth/presentation/screens/onboarding_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart'
     deferred as register_screen;
+import '../../features/auth/presentation/screens/reset_password_screen.dart';
 import '../../features/auth/presentation/screens/verify_email_screen.dart'
     deferred as verify_email_screen;
 import '../../features/feed/presentation/screens/item_detail_screen.dart'
@@ -366,6 +367,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
         ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/reset-password',
+        name: 'reset-password',
+        builder: (_, _) => const ResetPasswordScreen(),
       ),
     ],
   );

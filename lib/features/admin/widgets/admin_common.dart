@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/error/exceptions.dart';
 import '../../../core/theme/app_theme.dart';
 
 class AdminPageHeader extends StatelessWidget {
@@ -206,7 +207,7 @@ class AdminLoadState extends StatelessWidget {
               const Icon(Icons.cloud_off_outlined, size: 36),
               const SizedBox(height: 10),
               Text(
-                'Could not load admin data. Check your connection and Firestore permissions.',
+                backendReadErrorMessage(error!),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),

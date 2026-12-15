@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 enum ItemType { lost, found }
 
 class ItemModel {
@@ -52,29 +50,36 @@ class ItemModel {
       imageUrl: json['imageUrl'] as String? ?? json['image_url'] as String?,
       locationName:
           json['locationName'] as String? ??
+          json['location_name'] as String? ??
           json['location'] as String? ??
           'Campus',
       latitude: (json['latitude'] as num?)?.toDouble() ?? 0.0,
       longitude: (json['longitude'] as num?)?.toDouble() ?? 0.0,
-      distanceMiles: (json['distanceMiles'] as num?)?.toDouble() ?? 0.5,
-      reportedAt: _parseDateTime(json['reportedAt'] ?? json['created_at']),
+      distanceMiles:
+          (json['distanceMiles'] as num?)?.toDouble() ??
+          (json['distance_miles'] as num?)?.toDouble() ??
+          0.5,
+      reportedAt: _parseDateTime(
+        json['reportedAt'] ?? json['reported_at'] ?? json['created_at'],
+      ),
       userId: json['userId'] as String? ?? json['user_id'] as String? ?? '',
       userName:
           json['userName'] as String? ??
+          json['user_name'] as String? ??
           json['full_name'] as String? ??
           'Community Member',
-      isResolved: json['isResolved'] as bool? ?? (json['status'] == 'resolved'),
-      approvalStatus: json['approvalStatus'] as String? ?? 'pending',
+      isResolved:
+          json['isResolved'] as bool? ??
+          json['is_resolved'] as bool? ??
+          (json['status'] == 'resolved'),
+      approvalStatus:
+          json['approvalStatus'] as String? ??
+          json['approval_status'] as String? ??
+          'pending',
     );
   }
 
-  factory ItemModel.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data() ?? const <String, dynamic>{};
-    return ItemModel.fromJson({...data, 'id': doc.id});
-  }
-
   static DateTime _parseDateTime(dynamic value) {
-    if (value is Timestamp) return value.toDate();
     if (value is DateTime) return value;
     if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
     if (value is String && value.isNotEmpty) {

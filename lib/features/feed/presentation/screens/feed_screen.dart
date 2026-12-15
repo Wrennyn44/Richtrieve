@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/error/exceptions.dart';
 import '../../../../shared/widgets/skeleton_loader.dart';
 import '../../data/models/item_model.dart';
 import '../state/feed_provider.dart';
@@ -210,7 +211,7 @@ class FeedScreen extends ConsumerWidget {
               ),
               error: (err, _) => Center(
                 child: Text(
-                  'Error: $err',
+                  backendReadErrorMessage(err),
                   style: const TextStyle(color: AppColors.lost),
                 ),
               ),

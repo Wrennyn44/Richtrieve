@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/item_model.dart';
 
@@ -51,14 +51,11 @@ List<ItemModel> filterItems(
   return results;
 }
 
-class FirestoreItemRepository implements ItemRepository {
-  final FirebaseFirestore _firestore;
+class SupabaseItemRepository implements ItemRepository {
+  SupabaseItemRepository({SupabaseClient? client})
+    : _client = client ?? Supabase.instance.client;
 
-  FirestoreItemRepository({FirebaseFirestore? firestore})
-    : _firestore = firestore ?? FirebaseFirestore.instance;
-
-  CollectionReference<Map<String, dynamic>> get _items =>
-      _firestore.collection('items');
+  final SupabaseClient _client;
 
   @override
   Stream<List<ItemModel>> watchItems({
@@ -66,14 +63,16 @@ class FirestoreItemRepository implements ItemRepository {
     String? category,
     String? query,
   }) {
-    return _items
-        .where('approvalStatus', isEqualTo: 'approved')
+    return _client
+        .from('items')
+        .stream(primaryKey: ['id'])
+        .eq('approval_status', 'approved')
+        .order('reported_at', ascending: false)
         .limit(100)
-        .snapshots()
         .map(
-          (snapshot) => _sortNewestFirst(
+          (rows) => _sortNewestFirst(
             filterItems(
-              snapshot.docs.map(ItemModel.fromFirestore).toList(),
+              rows.map(ItemModel.fromJson).toList(),
               type: type,
               category: category,
               query: query,
@@ -88,13 +87,15 @@ class FirestoreItemRepository implements ItemRepository {
     String? category,
     String? query,
   }) async {
-    final snapshot = await _items
-        .where('approvalStatus', isEqualTo: 'approved')
-        .limit(100)
-        .get();
+    final rows = await _client
+        .from('items')
+        .select()
+        .eq('approval_status', 'approved')
+        .order('reported_at', ascending: false)
+        .limit(100);
     return _sortNewestFirst(
       filterItems(
-        snapshot.docs.map(ItemModel.fromFirestore).toList(),
+        rows.map(ItemModel.fromJson).toList(),
         type: type,
         category: category,
         query: query,
@@ -104,21 +105,19 @@ class FirestoreItemRepository implements ItemRepository {
 
   @override
   Stream<ItemModel> watchItemById(String id) {
-    return _items.doc(id).snapshots().map((doc) {
-      if (!doc.exists) {
-        throw StateError('Item not found.');
-      }
-      return ItemModel.fromFirestore(doc);
+    return _client.from('items').stream(primaryKey: ['id']).eq('id', id).map((
+      rows,
+    ) {
+      if (rows.isEmpty) throw StateError('Item not found.');
+      return ItemModel.fromJson(rows.first);
     });
   }
 
   @override
   Future<ItemModel> getItemById(String id) async {
-    final doc = await _items.doc(id).get();
-    if (!doc.exists) {
-      throw StateError('Item not found.');
-    }
-    return ItemModel.fromFirestore(doc);
+    final row = await _client.from('items').select().eq('id', id).maybeSingle();
+    if (row == null) throw StateError('Item not found.');
+    return ItemModel.fromJson(row);
   }
 }
 

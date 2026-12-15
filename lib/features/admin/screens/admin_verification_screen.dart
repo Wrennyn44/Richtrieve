@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../submission/data/services/r2_storage_api.dart';
+import '../../submission/data/services/supabase_storage_api.dart';
 import '../models/admin_item_record.dart';
 import '../services/admin_service.dart';
 import '../widgets/admin_common.dart';

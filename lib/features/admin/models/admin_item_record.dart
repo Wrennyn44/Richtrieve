@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 import '../../feed/data/models/item_model.dart';
 
 class AdminItemRecord {
@@ -21,30 +19,36 @@ class AdminItemRecord {
   final String reporterEmail;
   final String approvalStatus;
 
-  factory AdminItemRecord.fromFirestore(
-    DocumentSnapshot<Map<String, dynamic>> document, [
+  factory AdminItemRecord.fromJson(
+    Map<String, dynamic> data, [
     Map<String, dynamic>? identityData,
   ]) {
-    final data = document.data() ?? const <String, dynamic>{};
     final identity = identityData ?? const <String, dynamic>{};
     return AdminItemRecord(
-      item: ItemModel.fromFirestore(document),
+      item: ItemModel.fromJson(data),
       identityStatus: _string(
         identity['status'] ?? data['identity_status'],
         'Not submitted',
       ),
       studentIdName: _string(
-        identity['studentIdName'] ?? data['student_id_name'],
+        identity['student_id_name'] ??
+            identity['studentIdName'] ??
+            data['student_id_name'],
         '',
       ),
       studentIdImageUrl:
+          identity['student_id_image_url'] as String? ??
           identity['studentIdImageUrl'] as String? ??
           data['student_id_image_url'] as String?,
       studentIdImageKey:
+          identity['student_id_image_key'] as String? ??
           identity['studentIdImageKey'] as String? ??
           data['student_id_image_key'] as String?,
       reporterEmail: _string(identity['email'] ?? data['gmail_address'], ''),
-      approvalStatus: _string(data['approvalStatus'], 'pending'),
+      approvalStatus: _string(
+        data['approval_status'] ?? data['approvalStatus'],
+        'pending',
+      ),
     );
   }
 

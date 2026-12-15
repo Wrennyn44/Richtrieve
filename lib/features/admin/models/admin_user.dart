@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 import '../../../shared/models/user_model.dart';
 
 class AdminUser {
@@ -15,38 +13,44 @@ class AdminUser {
   final String status;
   final DateTime? createdAt;
 
-  factory AdminUser.fromFirestore(
-    DocumentSnapshot<Map<String, dynamic>> document,
-  ) {
-    final data = document.data() ?? const <String, dynamic>{};
+  factory AdminUser.fromJson(Map<String, dynamic> data) {
     final name = data['name'] is String ? data['name'] as String : '';
     final email = data['email'] is String ? data['email'] as String : '';
-    final createdAtValue = data['createdAt'];
 
     return AdminUser(
       user: UserModel(
-        id: document.id,
+        id: data['id'] as String,
         name: name.isEmpty ? 'Unnamed user' : name,
         email: email,
         username: data['username'] as String?,
-        studentId: data['studentId'] as String?,
-        avatarUrl: data['avatarUrl'] as String?,
-        itemsReportedCount: data['itemsReportedCount'] is int
-            ? data['itemsReportedCount'] as int
-            : 0,
-        itemsFoundCount: data['itemsFoundCount'] is int
-            ? data['itemsFoundCount'] as int
-            : 0,
+        studentId: data['student_id'] as String?,
+        avatarUrl: data['avatar_url'] as String?,
+        itemsReportedCount:
+            data['items_reported_count'] as int? ??
+            data['itemsReportedCount'] as int? ??
+            0,
+        itemsFoundCount:
+            data['items_found_count'] as int? ??
+            data['itemsFoundCount'] as int? ??
+            0,
       ),
-      role: data['role'] is String ? data['role'] as String : 'Student',
-      status: data['accountStatus'] is String
-          ? data['accountStatus'] as String
-          : 'Active',
-      createdAt: createdAtValue is Timestamp
-          ? createdAtValue.toDate()
-          : createdAtValue is DateTime
-          ? createdAtValue
-          : null,
+      role: _roleLabel(data['role']),
+      status: data['account_status'] as String? ?? 'Active',
+      createdAt: _dateTime(data['created_at']),
     );
+  }
+
+  static String _roleLabel(Object? value) => switch (value) {
+    'student' => 'Student',
+    'teacher' => 'Teacher',
+    'administrator' => 'Administrator',
+    String role => role,
+    _ => 'Student',
+  };
+
+  static DateTime? _dateTime(Object? value) {
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value);
+    return null;
   }
 }

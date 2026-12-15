@@ -4,8 +4,10 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_app/features/auth/data/repositories/auth_repository.dart';
+import 'package:my_app/features/auth/presentation/state/auth_provider.dart';
 import 'package:my_app/features/submission/data/repositories/upload_repository.dart';
-import 'package:my_app/features/submission/data/services/r2_storage_api.dart';
+import 'package:my_app/features/submission/data/services/supabase_storage_api.dart';
 import 'package:my_app/features/submission/presentation/screens/submit_screen.dart';
 import 'package:my_app/features/submission/presentation/state/submission_provider.dart';
 
@@ -51,6 +53,7 @@ void main() {
         ProviderScope(
           overrides: [
             uploadRepositoryProvider.overrideWithValue(_TestUploadRepository()),
+            authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
           ],
           child: MaterialApp(home: SubmissionWizardScreen(isLostItem: true)),
         ),

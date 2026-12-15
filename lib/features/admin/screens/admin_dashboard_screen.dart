@@ -163,7 +163,7 @@ class _AdminDataNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      'Dashboard totals reflect the latest Firestore records available to this administrator.',
+      'Dashboard totals reflect the latest Supabase records available to this administrator.',
       style: Theme.of(context).textTheme.bodySmall,
     );
   }

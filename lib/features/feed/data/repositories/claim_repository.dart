@@ -1,7 +1,5 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/item_model.dart';
 
@@ -12,24 +10,22 @@ abstract interface class ClaimRepository {
   });
 }
 
-class FirebaseClaimRepository implements ClaimRepository {
-  FirebaseClaimRepository({FirebaseAuth? auth, FirebaseFirestore? firestore})
-    : _auth = auth ?? FirebaseAuth.instance,
-      _firestore = firestore ?? FirebaseFirestore.instance;
+class SupabaseClaimRepository implements ClaimRepository {
+  SupabaseClaimRepository({SupabaseClient? client})
+    : _client = client ?? Supabase.instance.client;
 
-  final FirebaseAuth _auth;
-  final FirebaseFirestore _firestore;
+  final SupabaseClient _client;
 
   @override
   Future<void> submitClaim({
     required ItemModel item,
     required String ownershipDetails,
   }) async {
-    final user = _auth.currentUser;
+    final user = _client.auth.currentUser;
     if (user == null) {
       throw StateError('Sign in before submitting an ownership claim.');
     }
-    if (user.uid == item.userId) {
+    if (user.id == item.userId) {
       throw StateError('You cannot submit a claim for your own report.');
     }
     final details = ownershipDetails.trim();
@@ -41,18 +37,10 @@ class FirebaseClaimRepository implements ClaimRepository {
       );
     }
 
-    await _firestore.collection('claims').add({
-      'itemId': item.id,
-      'itemTitle': item.title,
-      'claimantId': user.uid,
-      'claimantName': user.displayName?.trim().isNotEmpty == true
-          ? user.displayName!.trim()
-          : (user.email?.split('@').first ?? 'Community member'),
-      'claimantEmail': user.email ?? '',
-      'ownershipDetails': details,
-      'status': 'Pending',
-      'submittedAt': FieldValue.serverTimestamp(),
-    });
+    await _client.rpc(
+      'submit_claim',
+      params: {'p_item_id': item.id, 'p_ownership_details': details},
+    );
   }
 }
 
@@ -63,10 +51,9 @@ class UnavailableClaimRepository implements ClaimRepository {
   Future<void> submitClaim({
     required ItemModel item,
     required String ownershipDetails,
-  }) => Future<void>.error(StateError('Firebase is not configured.'));
+  }) => Future<void>.error(StateError('Supabase is not configured.'));
 }
 
 final claimRepositoryProvider = Provider<ClaimRepository>((ref) {
-  if (Firebase.apps.isEmpty) return const UnavailableClaimRepository();
-  return FirebaseClaimRepository();
+  return SupabaseClaimRepository(client: Supabase.instance.client);
 });

@@ -1,18 +1,20 @@
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 enum AdminAccess { signedOut, denied, allowed }
 
 final adminAccessProvider = StreamProvider<AdminAccess>((ref) {
-  if (Firebase.apps.isEmpty) {
-    return Stream.value(AdminAccess.signedOut);
-  }
-
-  return FirebaseAuth.instance.authStateChanges().asyncMap((user) async {
+  final client = Supabase.instance.client;
+  return client.auth.onAuthStateChange.asyncMap((state) async {
+    final user = state.session?.user;
     if (user == null) return AdminAccess.signedOut;
-    final token = await user.getIdTokenResult(true);
-    return token.claims?['admin'] == true
+    final profile = await client
+        .from('profiles')
+        .select('role, account_status')
+        .eq('id', user.id)
+        .maybeSingle();
+    return profile?['role'] == 'administrator' &&
+            profile?['account_status'] == 'Active'
         ? AdminAccess.allowed
         : AdminAccess.denied;
   });

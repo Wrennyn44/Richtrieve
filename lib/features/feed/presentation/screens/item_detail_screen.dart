@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
+import '../../../../core/error/exceptions.dart';
 import '../../../../shared/dialogs/claim_verification_dialog.dart';
 import '../../../../shared/widgets/primary_button.dart';
 import '../../data/models/item_model.dart';
@@ -357,7 +358,7 @@ class ItemDetailScreen extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(child: Text('Error: $err')),
+        error: (err, _) => Center(child: Text(backendReadErrorMessage(err))),
       ),
     );
   }

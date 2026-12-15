@@ -1,5 +1,6 @@
-
+# ==========================================
 # macOS
+# ==========================================
 .DS_Store
 DerivedData/
 xcuserdata/
@@ -15,7 +16,9 @@ xcuserdata/
 Icon?
 .tags*
 
+# ==========================================
 # Dart / Flutter
+# ==========================================
 .dart_tool/
 .pub/
 .flutter-plugins
@@ -24,7 +27,9 @@ build/
 .generated/
 migrate_working_dir/
 
+# ==========================================
 # Android generated files
+# ==========================================
 .android/.gradle/
 .android/local.properties
 .android/**/build/
@@ -36,7 +41,9 @@ migrate_working_dir/
 !.android/app/src/main/
 !.android/app/src/main/AndroidManifest.xml
 
+# ==========================================
 # iOS generated files
+# ==========================================
 .ios/Flutter/ephemeral/
 .ios/Flutter/Generated.xcconfig
 .ios/Flutter/flutter_export_environment.sh
@@ -46,36 +53,100 @@ migrate_working_dir/
 !.ios/Runner/
 !.ios/Runner/Info.plist
 
-# IDE
+# ==========================================
+# IDE / Editors
+# ==========================================
 .idea/
 *.iml
+.vscode/
+*.suo
+*.user
+*.userosscache
 
+# ==========================================
 # Python
+# ==========================================
 .venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
+# ==========================================
+# Node.js / npm
+# ==========================================
+node_modules/
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ==========================================
+# Environment variables / Credentials
+# ==========================================
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+service-account*.json
+*-service-account*.json
+
+# ==========================================
+# Supabase
+# ==========================================
+supabase/.temp/
+supabase/.branches/
+
+# KEEP:
+# supabase/config.toml
+# supabase/migrations/
+# supabase/seed.sql
+
+# ==========================================
 # Other tools
+# ==========================================
 .vagrant/
 .sconsign.dblite
 .svn/
 *.swp
 profile
-*.pyc
 *sync/
 
-# Local Neon context and service credentials
-.neon
-.env
-.env.*
-!.env.example
-node_modules/
+# ==========================================
+# Logs / Temporary files
+# ==========================================
+*.log
+logs/
+tmp/
+temp/
+.cache/
 
+# ==========================================
 # Symbolication
+# ==========================================
 app.*.symbols
 
+# ==========================================
 # Obfuscation
+# ==========================================
 app.*.map.json
 
-# AI agent skills
+# ==========================================
+# AI agent skills / configurations
+# ==========================================
 .agent
 .agents
 .augment
@@ -88,4 +159,17 @@ app.*.map.json
 .roo
 .trae
 .windsurf
-node_modules/
+
+# ==========================================
+# Windows
+# ==========================================
+Thumbs.db
+Desktop.ini
+
+# ==========================================
+# Build / Distribution
+# ==========================================
+dist/
+out/
+release/
+coverage/

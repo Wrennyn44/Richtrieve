@@ -1,23 +1,5 @@
 {
-  "type": "module",
-  "scripts": {
-    "test:upload-api": "node --experimental-strip-types --test functions/upload-api/validation.test.ts",
-    "db:migrate:r2": "node --env-file=.env.local scripts/apply-r2-migration.mjs"
-  },
-  "dependencies": {
-    "@aws-sdk/client-s3": "^3.1189.0",
-    "@aws-sdk/s3-request-presigner": "^3.1189.0",
-    "@neon/config": "^1.14.20",
-    "@neon/env": "^2.1.23",
-    "@neon/functions": "^0.11.0",
-    "@neondatabase/serverless": "^1.2.2",
-    "hono": "^4.13.26",
-    "jose": "^6.3.1",
-    "pg": "^8.23.1"
-  },
   "devDependencies": {
-    "@types/node": "^26.6.12",
-    "@types/pg": "^8.23.1",
-    "typescript": "^7.0.2"
+    "supabase": "^3.6.0"
   }
 }

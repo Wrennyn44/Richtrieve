@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/error/exceptions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/notification_button.dart';
@@ -52,7 +53,7 @@ class PendingScreen extends ConsumerWidget {
                             ),
                           ),
                           error: (_, _) => Text(
-                            '0 unresolved',
+                            'Unavailable',
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -85,10 +86,10 @@ class PendingScreen extends ConsumerWidget {
                     child: FeedShimmerCard(),
                   ),
                 ),
-                error: (_, _) => EmptyState(
+                error: (error, _) => EmptyState(
                   icon: Icons.cloud_off_outlined,
                   title: 'Couldn’t load pending reports',
-                  subtitle: 'Check your connection and try again.',
+                  subtitle: backendReadErrorMessage(error),
                   action: TextButton.icon(
                     onPressed: () => ref.invalidate(allItemsStreamProvider),
                     icon: const Icon(Icons.refresh_rounded),

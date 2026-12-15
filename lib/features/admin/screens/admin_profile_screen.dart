@@ -62,7 +62,7 @@ class AdminProfileScreen extends ConsumerWidget {
                 _ProfileField(label: 'Username', value: user?.username ?? '—'),
                 _ProfileField(
                   label: 'Authorization',
-                  value: 'Firebase Auth custom claim: admin = true',
+                  value: 'Supabase profile role: administrator',
                 ),
                 const SizedBox(height: 18),
                 OutlinedButton.icon(

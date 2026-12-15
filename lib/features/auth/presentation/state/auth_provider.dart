@@ -1,20 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/error/exceptions.dart';
 import '../../../../shared/models/user_model.dart';
 import '../../data/repositories/auth_repository.dart';
-import '../../data/services/oauth_platform_helper.dart' as oauth_helper;
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  if (Firebase.apps.isEmpty) {
-    return FakeAuthRepository();
-  }
-  return FirebaseAuthRepository();
+  return SupabaseAuthRepository();
 });
 
 class AuthState {
@@ -56,27 +51,32 @@ class AuthNotifier extends StateNotifier<AuthState> {
   StreamSubscription<UserModel?>? _authSub;
 
   AuthNotifier(this._repository) : super(const AuthState()) {
-    _authSub = _repository.authStateChanges().listen((user) async {
-      if (state.isLoading) return;
-      if (user == null) {
-        if (state.user != null) {
-          state = const AuthState();
+    _authSub = _repository.authStateChanges().listen(
+      (user) async {
+        if (state.isLoading) return;
+        if (user == null) {
+          if (state.user != null) {
+            state = const AuthState();
+          }
+          return;
         }
-        return;
-      }
-      final hydrated = await _hydrateUserMeta(user);
-      final profileSyncPending = await _retryPendingProfileSync(hydrated);
-      if (state.isLoading) return;
-      state = state.copyWith(
-        user: hydrated,
-        profileSyncPending: profileSyncPending,
-        infoMessage: profileSyncPending
-            ? 'Your profile is still waiting to sync. We will retry when you '
-                  'sign in again.'
-            : null,
-        error: state.error,
-      );
-    });
+        final hydrated = await _hydrateUserMeta(user);
+        final profileSyncPending = await _retryPendingProfileSync(hydrated);
+        if (state.isLoading) return;
+        state = state.copyWith(
+          user: hydrated,
+          profileSyncPending: profileSyncPending,
+          infoMessage: profileSyncPending
+              ? 'Your profile is still waiting to sync. We will retry when you '
+                    'sign in again.'
+              : null,
+          error: state.error,
+        );
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        state = state.copyWith(isLoading: false, error: _formatError(error));
+      },
+    );
   }
 
   @override
@@ -369,9 +369,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
     if (state.isLoading) return;
     state = state.copyWith(isLoading: true, error: null, infoMessage: null);
     try {
-      final response = await _repository.signInWithGoogle();
-      final user = await _hydrateUserMeta(response.user);
-      state = state.copyWith(isLoading: false, user: user);
+      await _repository.signInWithGoogle();
+      final currentUser = await _repository.getCurrentUser();
+      if (currentUser == null) {
+        state = state.copyWith(isLoading: false);
+      } else {
+        final user = await _hydrateUserMeta(currentUser);
+        state = state.copyWith(isLoading: false, user: user);
+      }
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _formatError(e));
     } finally {
@@ -385,38 +390,28 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<bool> handleOAuthCallbackIfPresent() async {
-    final oauthError = oauth_helper.readOAuthErrorFromUrl();
-    if (oauthError != null && oauthError.isNotEmpty) {
-      oauth_helper.takeCodeVerifier();
-      oauth_helper.clearOAuthParamsFromUrl();
-      state = state.copyWith(
-        isLoading: false,
-        error: 'Google Sign-In failed: $oauthError',
-      );
-      return false;
-    }
-
-    final code = oauth_helper.readOAuthCodeFromUrl();
-    if (code == null || code.isEmpty) return false;
-
-    final verifier = oauth_helper.takeCodeVerifier();
-    oauth_helper.clearOAuthParamsFromUrl();
-    if (verifier == null || verifier.isEmpty) {
-      state = state.copyWith(
-        isLoading: false,
-        error: 'Google Sign-In session expired. Please try again.',
-      );
-      return false;
-    }
-
+  Future<bool> updatePassword({required String password}) async {
+    if (state.isLoading) return false;
     state = state.copyWith(isLoading: true, error: null, infoMessage: null);
     try {
-      final response = await _repository.exchangeOAuthCode(
-        code: code,
-        codeVerifier: verifier,
+      await _repository.updatePassword(password: password);
+      state = state.copyWith(
+        isLoading: false,
+        infoMessage: 'Your password has been updated.',
       );
-      state = state.copyWith(isLoading: false, user: response.user);
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: _formatError(e));
+      return false;
+    }
+  }
+
+  Future<bool> handleOAuthCallbackIfPresent() async {
+    try {
+      final currentUser = await _repository.getCurrentUser();
+      if (currentUser == null) return false;
+      final user = await _hydrateUserMeta(currentUser);
+      state = state.copyWith(isLoading: false, user: user, error: null);
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _formatError(e));

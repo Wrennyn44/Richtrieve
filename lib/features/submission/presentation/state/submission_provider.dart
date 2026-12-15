@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/repositories/upload_repository.dart';
 
 final uploadRepositoryProvider = Provider<UploadRepository>((ref) {
-  return CloudflareUploadRepository();
+  return SupabaseUploadRepository();
 });
 
 class SubmissionState {
@@ -72,9 +72,9 @@ class SubmissionNotifier extends StateNotifier<SubmissionState> {
 
       String? studentIdUrl;
       String? studentIdKey;
-      if (studentIdPath != null) {
+      if (studentIdPath != null || studentIdBytes != null) {
         final uploaded = await _uploadRepository.uploadStudentId(
-          filePath: studentIdPath,
+          filePath: studentIdPath ?? 'student-id.jpg',
           bytes: studentIdBytes,
           fileName: studentIdFileName ?? 'student-id.jpg',
         );

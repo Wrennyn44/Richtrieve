@@ -5,6 +5,8 @@ import 'package:my_app/core/routing/app_router.dart';
 import 'package:my_app/features/admin/services/admin_access.dart';
 import 'package:my_app/features/admin/services/admin_service.dart';
 import 'package:my_app/features/admin/widgets/admin_access_gate.dart';
+import 'package:my_app/features/auth/data/repositories/auth_repository.dart';
+import 'package:my_app/features/auth/presentation/state/auth_provider.dart';
 
 void main() {
   testWidgets('admin routes hide their content from non-admin accounts', (
@@ -12,6 +14,7 @@ void main() {
   ) async {
     final container = ProviderContainer(
       overrides: [
+        authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
         adminAccessProvider.overrideWith(
           (ref) => Stream.value(AdminAccess.denied),
         ),
@@ -40,6 +43,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
           adminAccessProvider.overrideWith(
             (ref) => Stream.value(AdminAccess.allowed),
           ),
@@ -64,6 +68,7 @@ void main() {
 
     final container = ProviderContainer(
       overrides: [
+        authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
         adminAccessProvider.overrideWith(
           (ref) => Stream.value(AdminAccess.allowed),
         ),
@@ -92,6 +97,7 @@ void main() {
   ) async {
     final container = ProviderContainer(
       overrides: [
+        authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
         adminAccessProvider.overrideWith(
           (ref) => Stream.value(AdminAccess.allowed),
         ),

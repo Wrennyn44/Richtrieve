@@ -64,7 +64,7 @@ class AdminReportsScreen extends ConsumerWidget {
         children: [
           const AdminPageHeader(
             title: 'Reports & analytics',
-            subtitle: 'A summary of activity from current Firestore records.',
+            subtitle: 'A summary of activity from current Supabase records.',
           ),
           Wrap(
             spacing: 16,
@@ -125,7 +125,7 @@ class AdminReportsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           const Text(
-            'Reports show only records returned by the configured Firestore queries.',
+            'Reports show only records returned by the configured Supabase queries.',
             style: TextStyle(fontSize: 12),
           ),
         ],

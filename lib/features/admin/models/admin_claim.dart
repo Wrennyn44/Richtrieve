@@ -1,5 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class AdminClaim {
   const AdminClaim({
     required this.id,
@@ -23,26 +21,32 @@ class AdminClaim {
   final String status;
   final DateTime? submittedAt;
 
-  factory AdminClaim.fromFirestore(
-    DocumentSnapshot<Map<String, dynamic>> document,
-  ) {
-    final data = document.data() ?? const <String, dynamic>{};
-    final submittedAt = data['submittedAt'];
+  factory AdminClaim.fromJson(Map<String, dynamic> data) {
     return AdminClaim(
-      id: document.id,
-      itemId: _string(data['itemId']),
-      itemTitle: _string(data['itemTitle'], fallback: 'Untitled item'),
-      claimantId: _string(data['claimantId']),
-      claimantName: _string(data['claimantName'], fallback: 'Unknown user'),
-      claimantEmail: _string(data['claimantEmail']),
-      ownershipDetails: _string(data['ownershipDetails']),
+      id: _string(data['id']),
+      itemId: _string(data['item_id'] ?? data['itemId']),
+      itemTitle: _string(
+        data['item_title'] ?? data['itemTitle'],
+        fallback: 'Untitled item',
+      ),
+      claimantId: _string(data['claimant_id'] ?? data['claimantId']),
+      claimantName: _string(
+        data['claimant_name'] ?? data['claimantName'],
+        fallback: 'Unknown user',
+      ),
+      claimantEmail: _string(data['claimant_email'] ?? data['claimantEmail']),
+      ownershipDetails: _string(
+        data['ownership_details'] ?? data['ownershipDetails'],
+      ),
       status: _string(data['status'], fallback: 'Pending'),
-      submittedAt: submittedAt is Timestamp
-          ? submittedAt.toDate()
-          : submittedAt is DateTime
-          ? submittedAt
-          : null,
+      submittedAt: _dateTime(data['submitted_at'] ?? data['submittedAt']),
     );
+  }
+
+  static DateTime? _dateTime(Object? value) {
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value);
+    return null;
   }
 
   static String _string(Object? value, {String fallback = ''}) =>

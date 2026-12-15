@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/error/exceptions.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/filter_segmented.dart';
@@ -58,7 +59,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       child: FeedShimmerCard(),
                     ),
             ),
-            error: (_, _) => ListView(
+            error: (error, _) => ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(bottom: 96),
               children: [
@@ -68,7 +69,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: EmptyState(
                     icon: Icons.cloud_off_rounded,
                     title: 'Could not load reports',
-                    subtitle: 'Check your connection and try again.',
+                    subtitle: backendReadErrorMessage(error),
                     action: TextButton.icon(
                       onPressed: () => ref.invalidate(allItemsStreamProvider),
                       icon: const Icon(Icons.refresh_rounded),
