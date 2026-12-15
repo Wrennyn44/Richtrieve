@@ -75,7 +75,10 @@ class _DeferredRouteWidgetState extends State<_DeferredRouteWidget> {
           }
           return widget.builder(context);
         }
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        return Scaffold(
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          body: const SizedBox.expand(),
+        );
       },
     );
   }

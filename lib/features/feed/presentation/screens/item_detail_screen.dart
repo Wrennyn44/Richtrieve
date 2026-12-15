@@ -22,6 +22,12 @@ class ItemDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final imageCacheWidth =
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(1, 2048)
+            .toInt();
     final detailAsync = ref.watch(itemDetailProvider(itemId));
 
     return Scaffold(
@@ -55,6 +61,7 @@ class ItemDetailScreen extends ConsumerWidget {
                                 Image.network(
                                   imageUrl,
                                   fit: BoxFit.cover,
+                                  cacheWidth: imageCacheWidth,
                                   errorBuilder: (_, _, _) => const Center(
                                     child: Icon(
                                       Icons.image_outlined,
