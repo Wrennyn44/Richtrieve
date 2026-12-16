@@ -21,6 +21,11 @@ abstract class AuthRepository {
 
   Future<AuthResponse> verifyEmail({required String email});
 
+  Future<AuthResponse> verifyEmailOtp({
+    required String email,
+    required String token,
+  });
+
   Future<void> resendVerificationEmail({required String email});
 
   Future<void> sendPasswordResetEmail({required String email});
@@ -225,7 +230,9 @@ class SupabaseAuthRepository implements AuthRepository {
         redirectTo: _authRedirect,
       );
       if (!launched) {
-        throw const AppException('Google Sign-In was cancelled or could not start.');
+        throw const AppException(
+          'Google Sign-In was cancelled or could not start.',
+        );
       }
     } on AuthException catch (error) {
       throw _mapAuthError(error);
@@ -251,6 +258,25 @@ class SupabaseAuthRepository implements AuthRepository {
       );
     }
     return _responseForSession(_client.auth.currentSession);
+  }
+
+  @override
+  Future<AuthResponse> verifyEmailOtp({
+    required String email,
+    required String token,
+  }) async {
+    try {
+      final response = await _client.auth.verifyOTP(
+        email: email.trim(),
+        token: token.trim(),
+        type: OtpType.signup,
+      );
+      return await _responseForSession(
+        response.session ?? _client.auth.currentSession,
+      );
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
+    }
   }
 
   @override
@@ -402,6 +428,22 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<AuthResponse> verifyEmail({required String email}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    return AuthResponse(
+      token: 'fake_verified_jwt_token',
+      user: UserModel(
+        id: 'user_verified',
+        name: email.split('@').first,
+        email: email,
+      ),
+    );
+  }
+
+  @override
+  Future<AuthResponse> verifyEmailOtp({
+    required String email,
+    required String token,
+  }) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     return AuthResponse(
       token: 'fake_verified_jwt_token',

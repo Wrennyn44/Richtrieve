@@ -398,6 +398,34 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<bool> verifyEmailOtp({
+    required String email,
+    required String token,
+  }) async {
+    if (state.isLoading) return false;
+    state = state.copyWith(isLoading: true, error: null, infoMessage: null);
+    try {
+      final response = await _repository.verifyEmailOtp(
+        email: email.trim(),
+        token: token.trim(),
+      );
+      final user = await _hydrateUserMeta(response.user);
+      state = state.copyWith(isLoading: false, user: user);
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: _formatError(e));
+      return false;
+    } finally {
+      if (state.isLoading) {
+        state = state.copyWith(
+          isLoading: false,
+          error: state.error,
+          infoMessage: state.infoMessage,
+        );
+      }
+    }
+  }
+
   Future<bool> resendVerificationEmail({required String email}) async {
     if (state.isLoading) return false;
     state = state.copyWith(isLoading: true, error: null, infoMessage: null);
