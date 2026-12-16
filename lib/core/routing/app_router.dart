@@ -21,25 +21,17 @@ import '../../features/admin/screens/admin_verification_screen.dart'
     deferred as admin_verification_screen;
 import '../../features/admin/widgets/admin_access_gate.dart';
 import '../../features/admin/widgets/admin_shell.dart';
-import '../../features/auth/presentation/screens/login_screen.dart'
-    deferred as login_screen;
-import '../../features/auth/presentation/screens/onboarding_screen.dart';
-import '../../features/auth/presentation/screens/register_screen.dart'
-    deferred as register_screen;
+import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/reset_password_screen.dart';
-import '../../features/auth/presentation/screens/verify_email_screen.dart'
-    deferred as verify_email_screen;
-import '../../features/feed/presentation/screens/item_detail_screen.dart'
-    deferred as item_detail_screen;
-import '../../features/feed/presentation/screens/pending_screen.dart'
-    deferred as pending_screen;
+import '../../features/auth/presentation/screens/verify_email_screen.dart';
+import '../../features/feed/presentation/screens/item_detail_screen.dart';
+import '../../features/feed/presentation/screens/pending_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/map/presentation/screens/map_screen.dart'
     deferred as map_screen;
-import '../../features/profile/presentation/screens/settings_screen.dart'
-    deferred as settings_screen;
-import '../../features/submission/presentation/screens/submit_screen.dart'
-    deferred as submit_screen;
+import '../../features/profile/presentation/screens/settings_screen.dart';
+import '../../features/submission/presentation/screens/submit_screen.dart';
 
 class _DeferredRouteWidget extends StatefulWidget {
   const _DeferredRouteWidget({
@@ -145,20 +137,8 @@ CustomTransitionPage<T> _fadeTransition<T>({
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: '/onboarding',
+    initialLocation: '/login',
     routes: [
-      // ── Onboarding (pre-auth)
-      GoRoute(
-        parentNavigatorKey: _rootNavigatorKey,
-        path: '/onboarding',
-        name: 'onboarding',
-        pageBuilder: (context, state) => _fadeTransition(
-          context: context,
-          state: state,
-          child: const OnboardingScreen(),
-        ),
-      ),
-
       // ── Main Shell (bottom nav)
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -191,10 +171,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/pending',
                 name: 'pending',
-                builder: (context, state) => _DeferredRouteWidget(
-                  loadLibrary: pending_screen.loadLibrary,
-                  builder: (_) => pending_screen.PendingScreen(),
-                ),
+                builder: (context, state) => const PendingScreen(),
               ),
             ],
           ),
@@ -203,10 +180,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/settings',
                 name: 'settings',
-                builder: (context, state) => _DeferredRouteWidget(
-                  loadLibrary: settings_screen.loadLibrary,
-                  builder: (_) => settings_screen.SettingsScreen(),
-                ),
+                builder: (context, state) => const SettingsScreen(),
               ),
             ],
           ),
@@ -309,11 +283,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return _slideTransition(
             context: context,
             state: state,
-            child: _DeferredRouteWidget(
-              loadLibrary: item_detail_screen.loadLibrary,
-              builder: (_) =>
-                  item_detail_screen.ItemDetailScreen(itemId: itemId),
-            ),
+            child: ItemDetailScreen(itemId: itemId),
           );
         },
       ),
@@ -324,10 +294,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _slideTransition(
           context: context,
           state: state,
-          child: _DeferredRouteWidget(
-            loadLibrary: submit_screen.loadLibrary,
-            builder: (_) => submit_screen.SubmitScreen(),
-          ),
+          child: const SubmitScreen(),
         ),
       ),
       GoRoute(
@@ -337,10 +304,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _fadeTransition(
           context: context,
           state: state,
-          child: _DeferredRouteWidget(
-            loadLibrary: login_screen.loadLibrary,
-            builder: (_) => login_screen.LoginScreen(),
-          ),
+          child: const LoginScreen(),
         ),
       ),
       GoRoute(
@@ -350,10 +314,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _slideTransition(
           context: context,
           state: state,
-          child: _DeferredRouteWidget(
-            loadLibrary: register_screen.loadLibrary,
-            builder: (_) => register_screen.RegisterScreen(),
-          ),
+          child: const RegisterScreen(),
         ),
       ),
       GoRoute(
@@ -363,11 +324,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _slideTransition(
           context: context,
           state: state,
-          child: _DeferredRouteWidget(
-            loadLibrary: verify_email_screen.loadLibrary,
-            builder: (_) => verify_email_screen.VerifyEmailScreen(
-              initialEmail: state.uri.queryParameters['email'] ?? '',
-            ),
+          child: VerifyEmailScreen(
+            initialEmail: state.uri.queryParameters['email'] ?? '',
           ),
         ),
       ),

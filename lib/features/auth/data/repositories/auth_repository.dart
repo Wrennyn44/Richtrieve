@@ -102,6 +102,21 @@ class SupabaseAuthRepository implements AuthRepository {
     );
   }
 
+  UserModel _fallbackUserFromAuthUser(User authUser) {
+    final metadata = authUser.userMetadata ?? const <String, dynamic>{};
+    final rawName = metadata['name'] as String?;
+    return UserModel(
+      id: authUser.id,
+      name: (rawName != null && rawName.trim().isNotEmpty)
+          ? rawName.trim()
+          : (authUser.email?.split('@').first ?? 'Campus Student'),
+      email: authUser.email ?? '',
+      username: metadata['username'] as String?,
+      studentId: metadata['student_id'] as String?,
+      avatarUrl: metadata['avatar_url'] as String?,
+    );
+  }
+
   Future<UserModel> _profileForUser(User authUser) async {
     final profile = await _client
         .from('profiles')
@@ -269,15 +284,27 @@ class SupabaseAuthRepository implements AuthRepository {
   Future<UserModel?> getCurrentUser() async {
     final user = _client.auth.currentUser;
     if (user == null) return null;
-    return _profileForUser(user);
+    try {
+      return await _profileForUser(user).timeout(const Duration(seconds: 8));
+    } catch (_) {
+      return _fallbackUserFromAuthUser(user);
+    }
   }
 
   @override
   Stream<UserModel?> authStateChanges() {
-    return _client.auth.onAuthStateChange.asyncMap((state) async {
+    return _client.auth.onAuthStateChange.asyncExpand((state) async* {
       final user = state.session?.user;
-      if (user == null) return null;
-      return _profileForUser(user);
+      if (user == null) {
+        yield null;
+        return;
+      }
+      yield _fallbackUserFromAuthUser(user);
+      try {
+        yield await _profileForUser(user).timeout(const Duration(seconds: 8));
+      } catch (_) {
+        // Keep the session-derived user if profile fetch fails or times out.
+      }
     });
   }
 

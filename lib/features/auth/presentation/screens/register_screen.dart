@@ -54,7 +54,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final fullName =
         '${_firstNameController.text.trim()} ${_lastNameController.text.trim()}'
             .trim();
-    await ref.read(authProvider.notifier).register(
+    await ref
+        .read(authProvider.notifier)
+        .register(
           name: fullName,
           email: _emailController.text.trim(),
           password: _passwordController.text,
@@ -69,7 +71,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(result.infoMessage ?? 'Account created successfully.'),
+            content: Text(
+              result.infoMessage ?? 'Account created successfully.',
+            ),
             backgroundColor: result.profileSyncPending
                 ? AppColors.lost
                 : AppColors.found,
@@ -108,10 +112,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(
-            content: Text(error),
-            backgroundColor: AppColors.lost,
-          ),
+          SnackBar(content: Text(error), backgroundColor: AppColors.lost),
         );
     }
   }

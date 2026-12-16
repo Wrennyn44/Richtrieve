@@ -17,8 +17,10 @@ class SocialLoginButton extends StatelessWidget {
     this.icon,
     this.iconWidget,
     required this.onPressed,
-  }) : assert(icon != null || iconWidget != null,
-            'Either icon or iconWidget must be provided');
+  }) : assert(
+         icon != null || iconWidget != null,
+         'Either icon or iconWidget must be provided',
+       );
 
   @override
   Widget build(BuildContext context) {
@@ -90,20 +92,40 @@ class _GoogleLogoPainter extends CustomPainter {
     const deg = math.pi / 180;
 
     // Red top arc (-142 deg to -35 deg)
-    canvas.drawArc(rect, -142 * deg, 107 * deg, false,
-        arcPaint(const Color(0xFFEA4335)));
+    canvas.drawArc(
+      rect,
+      -142 * deg,
+      107 * deg,
+      false,
+      arcPaint(const Color(0xFFEA4335)),
+    );
 
     // Yellow left-bottom arc (-215 deg to -142 deg)
-    canvas.drawArc(rect, -215 * deg, 73 * deg, false,
-        arcPaint(const Color(0xFFFBBC05)));
+    canvas.drawArc(
+      rect,
+      -215 * deg,
+      73 * deg,
+      false,
+      arcPaint(const Color(0xFFFBBC05)),
+    );
 
     // Green bottom arc (52 deg to 145 deg)
-    canvas.drawArc(rect, 52 * deg, 93 * deg, false,
-        arcPaint(const Color(0xFF34A853)));
+    canvas.drawArc(
+      rect,
+      52 * deg,
+      93 * deg,
+      false,
+      arcPaint(const Color(0xFF34A853)),
+    );
 
     // Blue right-bottom arc (-5 deg to 52 deg)
-    canvas.drawArc(rect, -5 * deg, 57 * deg, false,
-        arcPaint(const Color(0xFF4285F4)));
+    canvas.drawArc(
+      rect,
+      -5 * deg,
+      57 * deg,
+      false,
+      arcPaint(const Color(0xFF4285F4)),
+    );
 
     // Blue horizontal crossbar of the "G"
     final barPaint = Paint()

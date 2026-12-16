@@ -16,10 +16,11 @@ class LoadingOverlay extends StatelessWidget {
       children: [
         child,
         if (isLoading)
-          Container(
-            color: Colors.black.withValues(alpha: 0.3),
-            alignment: Alignment.center,
-            child: const CircularProgressIndicator(),
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(minHeight: 3),
           ),
       ],
     );

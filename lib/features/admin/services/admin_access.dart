@@ -12,7 +12,8 @@ final adminAccessProvider = StreamProvider<AdminAccess>((ref) {
         .from('profiles')
         .select('role, account_status')
         .eq('id', user.id)
-        .maybeSingle();
+        .maybeSingle()
+        .timeout(const Duration(seconds: 8));
     return profile?['role'] == 'administrator' &&
             profile?['account_status'] == 'Active'
         ? AdminAccess.allowed

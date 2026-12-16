@@ -61,17 +61,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
           return;
         }
         final hydrated = await _hydrateUserMeta(user);
-        final profileSyncPending = await _retryPendingProfileSync(hydrated);
         if (state.isLoading) return;
-        state = state.copyWith(
-          user: hydrated,
-          profileSyncPending: profileSyncPending,
-          infoMessage: profileSyncPending
-              ? 'Your profile is still waiting to sync. We will retry when you '
-                    'sign in again.'
-              : null,
-          error: state.error,
-        );
+        state = state.copyWith(user: hydrated, error: state.error);
+        unawaited(_syncPendingProfileInBackground(hydrated));
       },
       onError: (Object error, StackTrace stackTrace) {
         state = state.copyWith(isLoading: false, error: _formatError(error));
@@ -142,11 +134,27 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<bool> _retryPendingProfileSync(UserModel user) async {
     if (!await _hasPendingProfileSync(user.email)) return false;
     try {
-      await _repository.syncUserProfile(user);
+      await _repository
+          .syncUserProfile(user)
+          .timeout(const Duration(seconds: 8));
       await _setProfileSyncPending(user.email, false);
       return false;
     } catch (_) {
       return true;
+    }
+  }
+
+  Future<void> _syncPendingProfileInBackground(UserModel user) async {
+    final profileSyncPending = await _retryPendingProfileSync(user);
+    if (!mounted || state.isLoading || state.user?.id != user.id) return;
+    if (profileSyncPending) {
+      state = state.copyWith(
+        profileSyncPending: true,
+        infoMessage:
+            'Your profile is still waiting to sync. We will retry when you '
+            'sign in again.',
+        error: state.error,
+      );
     }
   }
 

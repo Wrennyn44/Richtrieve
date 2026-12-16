@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:my_app/app.dart';
 import 'package:my_app/core/routing/app_router.dart';
 import 'package:my_app/features/auth/data/repositories/auth_repository.dart';
+import 'package:my_app/features/auth/presentation/screens/login_screen.dart';
 import 'package:my_app/features/auth/presentation/state/auth_provider.dart';
 import 'package:my_app/features/feed/data/repositories/item_repository.dart';
 import 'package:my_app/features/feed/presentation/state/feed_provider.dart';
@@ -16,7 +17,9 @@ import 'package:my_app/shared/models/user_model.dart';
 import 'package:my_app/shared/widgets/info_card.dart';
 
 void main() {
-  testWidgets('app loads onboarding screen', (tester) async {
+  testWidgets('app loads login screen immediately without onboarding', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -28,30 +31,39 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Safe & Private'), findsOneWidget);
-    expect(find.text('Continue'), findsOneWidget);
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('Welcome Back!'), findsOneWidget);
+    expect(find.text('Safe & Private'), findsNothing);
+    expect(find.text('Continue'), findsNothing);
   });
 
-  testWidgets('restored authenticated session skips onboarding', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(
-      ProviderScope(
+  testWidgets(
+    'existing authenticated session keeps login as initial screen without clearing session',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final container = ProviderContainer(
         overrides: [
           authRepositoryProvider.overrideWith(
             (ref) => _RestoredSessionRepository(),
           ),
           itemRepositoryProvider.overrideWithValue(FakeItemRepository()),
         ],
-        child: const LostAndFoundApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      addTearDown(container.dispose);
 
-    expect(find.text('Safe & Private'), findsNothing);
-    expect(find.byType(HomeScreen), findsOneWidget);
-  });
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const LostAndFoundApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.text('Safe & Private'), findsNothing);
+      expect(container.read(authProvider).isAuthenticated, isTrue);
+    },
+  );
 
   testWidgets('feed is empty when there are no reports', (tester) async {
     await tester.pumpWidget(

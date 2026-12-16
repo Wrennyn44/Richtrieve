@@ -4,10 +4,7 @@ class AuthResponse {
   final String token;
   final UserModel user;
 
-  const AuthResponse({
-    required this.token,
-    required this.user,
-  });
+  const AuthResponse({required this.token, required this.user});
 
   factory AuthResponse.fromJson(Map<String, dynamic> json) {
     return AuthResponse(
@@ -17,9 +14,6 @@ class AuthResponse {
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'token': token,
-      'user': user.toJson(),
-    };
+    return {'token': token, 'user': user.toJson()};
   }
 }

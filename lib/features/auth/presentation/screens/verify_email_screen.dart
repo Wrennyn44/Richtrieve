@@ -11,10 +11,7 @@ import '../state/auth_provider.dart';
 import '../widgets/auth_text_field.dart';
 
 class VerifyEmailScreen extends ConsumerStatefulWidget {
-  const VerifyEmailScreen({
-    super.key,
-    this.initialEmail = '',
-  });
+  const VerifyEmailScreen({super.key, this.initialEmail = ''});
 
   final String initialEmail;
 
@@ -175,9 +172,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      hasPrefilledEmail
-                          ? 'Open the verification link sent to'
-                          : 'Enter the email for your signed-in account, then open its verification link.',
+                      hasPrefilledEmail ? 'Open the verification link sent to' : 'Enter the email for your signed-in account, then open its verification link.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: AppColors.textSecondary,
@@ -259,7 +254,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                           ),
                         ),
                         TextButton(
-                          onPressed: _resendCooldown == 0 && !authState.isLoading
+                          onPressed:
+                              _resendCooldown == 0 && !authState.isLoading
                               ? _onResend
                               : null,
                           child: Text(

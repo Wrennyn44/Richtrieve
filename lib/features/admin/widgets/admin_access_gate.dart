@@ -13,8 +13,14 @@ class AdminAccessGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final access = ref.watch(adminAccessProvider);
     return access.when(
-      loading: () =>
-          const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () => const Scaffold(
+        body: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: LinearProgressIndicator(minHeight: 3),
+          ),
+        ),
+      ),
       error: (_, _) => _AccessDenied(
         message: 'Administrator access could not be verified.',
         actionLabel: 'Retry',
