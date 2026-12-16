@@ -1,11 +1,7 @@
 import 'package:flutter/material.dart';
 
 class StatBox extends StatelessWidget {
-  const StatBox({
-    super.key,
-    required this.count,
-    required this.label,
-  });
+  const StatBox({super.key, required this.count, required this.label});
 
   final int count;
   final String label;

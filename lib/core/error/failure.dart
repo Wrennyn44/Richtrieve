@@ -9,13 +9,19 @@ class Failure {
 }
 
 class ServerFailure extends Failure {
-  const ServerFailure([super.message = 'A server error occurred. Please try again later.']);
+  const ServerFailure([
+    super.message = 'A server error occurred. Please try again later.',
+  ]);
 }
 
 class NetworkFailure extends Failure {
-  const NetworkFailure([super.message = 'Please check your internet connection.']);
+  const NetworkFailure([
+    super.message = 'Please check your internet connection.',
+  ]);
 }
 
 class AuthFailure extends Failure {
-  const AuthFailure([super.message = 'Authentication failed. Please verify your credentials.']);
+  const AuthFailure([
+    super.message = 'Authentication failed. Please verify your credentials.',
+  ]);
 }

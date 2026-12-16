@@ -98,16 +98,17 @@ class _NavTabItemState extends State<_NavTabItem> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final duration =
-        reduceMotion ? Duration.zero : const Duration(milliseconds: 180);
+    final duration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
 
     final showPill = widget.isSelected || _hovered;
     final tint = showPill ? colorScheme.primary : colorScheme.onSurfaceVariant;
     final iconScale = (!reduceMotion && _pressed)
         ? 0.92
         : (!reduceMotion && _hovered)
-            ? 1.1
-            : 1.0;
+        ? 1.1
+        : 1.0;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -149,7 +150,9 @@ class _NavTabItemState extends State<_NavTabItem> {
                   duration: duration,
                   curve: Curves.easeOut,
                   child: Icon(
-                    widget.isSelected ? widget.tab.selectedIcon : widget.tab.icon,
+                    widget.isSelected
+                        ? widget.tab.selectedIcon
+                        : widget.tab.icon,
                     size: 22,
                     color: tint,
                   ),

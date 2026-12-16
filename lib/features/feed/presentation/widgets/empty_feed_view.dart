@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../../core/constants/app_colors.dart';
 import '../../../../shared/widgets/primary_button.dart';
 
@@ -61,7 +62,9 @@ class EmptyFeedView extends StatelessWidget {
               onPressed: () {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Alert created! You will be notified when matches appear.'),
+                    content: Text(
+                      'Alert created! You will be notified when matches appear.',
+                    ),
                     backgroundColor: AppColors.primary,
                   ),
                 );
@@ -70,7 +73,10 @@ class EmptyFeedView extends StatelessWidget {
             const SizedBox(height: 12),
             TextButton(
               onPressed: onReset,
-              child: const Text('Clear Filters', style: TextStyle(color: AppColors.primary)),
+              child: const Text(
+                'Clear Filters',
+                style: TextStyle(color: AppColors.primary),
+              ),
             ),
           ],
         ),

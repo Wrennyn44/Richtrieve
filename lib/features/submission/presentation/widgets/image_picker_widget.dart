@@ -40,14 +40,15 @@ class ImagePickerWidget extends StatelessWidget {
       );
       if (!context.mounted || image == null) return;
       onImageSelected(image.path);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Photo selected')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Photo selected')));
     } on PlatformException catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Could not select photo: ${error.message ?? error.code}'),
+          content: Text(
+            'Could not select photo: ${error.message ?? error.code}',
+          ),
           backgroundColor: AppColors.lost,
         ),
       );
@@ -76,11 +77,18 @@ class ImagePickerWidget extends StatelessWidget {
         child: const Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.add_a_photo_outlined, size: 36, color: AppColors.primary),
+            Icon(
+              Icons.add_a_photo_outlined,
+              size: 36,
+              color: AppColors.primary,
+            ),
             SizedBox(height: 8),
             Text('Upload Photo', style: TextStyle(fontWeight: FontWeight.w600)),
             SizedBox(height: 4),
-            Text('Tap to select from camera or gallery', style: TextStyle(fontSize: 12, color: Colors.grey)),
+            Text(
+              'Tap to select from camera or gallery',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
           ],
         ),
       ),

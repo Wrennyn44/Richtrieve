@@ -19,8 +19,9 @@ class AppSidebar extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final duration =
-        reduceMotion ? Duration.zero : const Duration(milliseconds: 180);
+    final duration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
 
     return IgnorePointer(
       ignoring: !isOpen,
@@ -32,9 +33,7 @@ class AppSidebar extends StatelessWidget {
             opacity: isOpen ? 1 : 0,
             child: GestureDetector(
               onTap: onClose,
-              child: Container(
-                color: Colors.black.withValues(alpha: 0.35),
-              ),
+              child: Container(color: Colors.black.withValues(alpha: 0.35)),
             ),
           ),
           AnimatedPositioned(

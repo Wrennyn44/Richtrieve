@@ -27,7 +27,9 @@ class FeedShimmerCard extends StatelessWidget {
           children: [
             // --- HERO IMAGE PLACEHOLDER ---
             ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
               child: AspectRatio(
                 aspectRatio: 16 / 9,
                 child: Container(

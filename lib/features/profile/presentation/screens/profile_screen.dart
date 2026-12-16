@@ -24,11 +24,14 @@ class ProfileScreen extends ConsumerWidget {
         ? items.where((item) => item.userId == user.id).length
         : 0;
     final resolvedCount = user != null
-        ? items.where((item) => item.userId == user.id && item.isResolved).length
+        ? items
+              .where((item) => item.userId == user.id && item.isResolved)
+              .length
         : 0;
 
-    final displayName =
-        (user?.name.trim().isNotEmpty ?? false) ? user!.name : 'Campus Student';
+    final displayName = (user?.name.trim().isNotEmpty ?? false)
+        ? user!.name
+        : 'Campus Student';
     final displayEmail = (user?.email.trim().isNotEmpty ?? false)
         ? user!.email
         : 'Not signed in';
@@ -65,10 +68,7 @@ class ProfileScreen extends ConsumerWidget {
                     decoration: BoxDecoration(
                       color: AppTokens.primaryContainer,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppTokens.avatarRing,
-                        width: 4,
-                      ),
+                      border: Border.all(color: AppTokens.avatarRing, width: 4),
                     ),
                     child: const Icon(
                       Icons.person_outline_rounded,
@@ -98,17 +98,11 @@ class ProfileScreen extends ConsumerWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: StatBox(
-                          count: reportedCount,
-                          label: 'Reported',
-                        ),
+                        child: StatBox(count: reportedCount, label: 'Reported'),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: StatBox(
-                          count: resolvedCount,
-                          label: 'Resolved',
-                        ),
+                        child: StatBox(count: resolvedCount, label: 'Resolved'),
                       ),
                     ],
                   ),

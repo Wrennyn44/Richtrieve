@@ -77,8 +77,8 @@ class _SegmentItemState<T> extends State<_SegmentItem<T>> {
     final bgColor = widget.isSelected
         ? colorScheme.primary
         : _hovered
-            ? colorScheme.primary.withValues(alpha: 0.10)
-            : Colors.transparent;
+        ? colorScheme.primary.withValues(alpha: 0.10)
+        : Colors.transparent;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -120,8 +120,9 @@ class _SegmentItemState<T> extends State<_SegmentItem<T>> {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontSize: 14,
-                    fontWeight:
-                        widget.isSelected ? FontWeight.w700 : FontWeight.w600,
+                    fontWeight: widget.isSelected
+                        ? FontWeight.w700
+                        : FontWeight.w600,
                     color: widget.isSelected
                         ? colorScheme.onPrimary
                         : colorScheme.onSurface,

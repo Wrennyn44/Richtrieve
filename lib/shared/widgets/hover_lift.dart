@@ -31,8 +31,9 @@ class _HoverLiftState extends State<HoverLift> {
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final duration =
-        reduceMotion ? Duration.zero : const Duration(milliseconds: 180);
+    final duration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
 
     return MouseRegion(
       cursor: widget.onTap != null
@@ -64,7 +65,9 @@ class _HoverLiftState extends State<HoverLift> {
             decoration: BoxDecoration(
               color: _hovered ? widget.hoverColor : null,
               borderRadius: widget.borderRadius,
-              boxShadow: (!reduceMotion && _hovered) ? widget.hoverShadow : null,
+              boxShadow: (!reduceMotion && _hovered)
+                  ? widget.hoverShadow
+                  : null,
             ),
             child: widget.child,
           ),
