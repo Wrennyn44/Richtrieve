@@ -54,8 +54,8 @@ trusted administrative environment.
 The migration in `supabase/migrations/` creates the user profiles, reports,
 claims, identity verifications, and moderation audit tables. Row-level security
 restricts private identity data, user profiles, claims, pending reports, and
-moderation operations. New accounts start with the `student` role. Only trusted
-administrative scripts can grant `teacher` or `administrator` roles.
+moderation operations. New accounts start with the `reporter` role. Only
+trusted administrative scripts can grant `teacher` or `admin` roles.
 
 The migration also creates two Supabase Storage buckets: public report images
 and private student-ID images. Owners can upload their own images; private
@@ -78,7 +78,7 @@ node scripts\admin-provision\provision-admin.mjs
 
 The script prompts for the new password without echoing it. To change an
 existing profile role, set `TARGET_USER_UID` and `TARGET_USER_ROLE` to
-`student`, `teacher`, or `administrator`, then run:
+`reporter`, `teacher`, or `admin`, then run:
 
 ```powershell
 node scripts\admin-provision\set-user-role.mjs
@@ -129,7 +129,7 @@ feed/map until approved. Map approval, rejection, location corrections, and
 removal are recorded in the moderation audit table; removal is soft so the
 audit history is retained.
 
-Students and teachers can submit reports. Only an active administrator can
+Reporters and teachers can submit reports. Only an active `admin` can
 moderate reports, review private identity information, resolve claims, or
 access private student-ID images. Profile role changes require the trusted
 service-role administrative script.

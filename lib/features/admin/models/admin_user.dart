@@ -41,11 +41,11 @@ class AdminUser {
   }
 
   static String _roleLabel(Object? value) => switch (value) {
-    'student' => 'Student',
+    'reporter' => 'Reporter',
     'teacher' => 'Teacher',
-    'admin' || 'administrator' => 'Administrator',
+    'admin' => 'Administrator',
     String role => role,
-    _ => 'Student',
+    _ => 'Reporter',
   };
 
   static DateTime? _dateTime(Object? value) {

@@ -6,14 +6,14 @@ import { supabaseAdminRequest } from './supabase-admin.mjs';
 const userId = process.env.TARGET_USER_UID?.trim();
 const role = process.env.TARGET_USER_ROLE?.trim().toLowerCase();
 const labels = {
-  student: 'Student',
+  reporter: 'Reporter',
   teacher: 'Teacher',
-  administrator: 'Administrator',
+  admin: 'Administrator',
 };
 
 if (!userId || !Object.hasOwn(labels, role)) {
   throw new Error(
-    'Set TARGET_USER_UID and TARGET_USER_ROLE (student, teacher, or administrator).',
+    'Set TARGET_USER_UID and TARGET_USER_ROLE (reporter, teacher, or admin).',
   );
 }
 

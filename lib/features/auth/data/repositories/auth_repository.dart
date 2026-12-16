@@ -137,7 +137,7 @@ class SupabaseAuthRepository implements AuthRepository {
       username: metadata['username'] as String?,
       studentId: metadata['student_id'] as String?,
       avatarUrl: metadata['avatar_url'] as String?,
-      role: (metadata['role'] as String?) ?? 'student',
+      role: (metadata['role'] as String?) ?? 'reporter',
       accountStatus: (metadata['account_status'] as String?) ?? 'Active',
     );
   }
@@ -164,7 +164,7 @@ class SupabaseAuthRepository implements AuthRepository {
       avatarUrl: profile['avatar_url'] as String?,
       itemsReportedCount: profile['items_reported_count'] as int? ?? 0,
       itemsFoundCount: profile['items_found_count'] as int? ?? 0,
-      role: (profile['role'] as String?) ?? 'student',
+      role: (profile['role'] as String?) ?? 'reporter',
       accountStatus: (profile['account_status'] as String?) ?? 'Active',
     );
   }

@@ -126,10 +126,10 @@ void main() {
     expect(find.text('Map verification'), findsOneWidget);
   });
 
-  test('isAdminProfileRole and UserModel.isActiveAdmin support role=admin', () {
+  test('only an active role=admin profile has administrator access', () {
     expect(isAdminProfileRole('admin'), isTrue);
-    expect(isAdminProfileRole('administrator'), isTrue);
-    expect(isAdminProfileRole('student'), isFalse);
+    expect(isAdminProfileRole('administrator'), isFalse);
+    expect(isAdminProfileRole('reporter'), isFalse);
 
     const activeAdmin = UserModel(
       id: '1',
@@ -145,20 +145,29 @@ void main() {
       role: 'admin',
       accountStatus: 'Suspended',
     );
-    const student = UserModel(
+    const reporter = UserModel(
       id: '3',
-      name: 'Student',
+      name: 'Reporter',
       email: 's@b.com',
-      role: 'student',
+      role: 'reporter',
+      accountStatus: 'Active',
+    );
+    const legacyAdmin = UserModel(
+      id: '4',
+      name: 'Legacy Admin',
+      email: 'legacy@b.com',
+      role: 'administrator',
       accountStatus: 'Active',
     );
 
     expect(activeAdmin.isActiveAdmin, isTrue);
     expect(suspendedAdmin.isActiveAdmin, isFalse);
-    expect(student.isActiveAdmin, isFalse);
+    expect(reporter.isActiveAdmin, isFalse);
+    expect(legacyAdmin.isActiveAdmin, isFalse);
+    expect(isAdminProfileRole('ADMIN'), isFalse);
   });
 
-  testWidgets('admin login grants access for active role=admin and denies non-admins', (
+  testWidgets('admin login grants active role=admin and denies reporters', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -187,10 +196,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Non-admin is signed out with access denied message.
-    repo.nextRole = 'student';
+    repo.nextRole = 'reporter';
     await tester.enterText(
       find.byType(TextFormField).first,
-      'student@richwell.edu.ph',
+      'reporter@richwell.edu.ph',
     );
     await tester.enterText(find.byType(TextFormField).last, 'password123');
     final signInBtn = find.byType(ElevatedButton);
@@ -225,7 +234,7 @@ void main() {
 }
 
 class _RoleAwareAuthRepository extends FakeAuthRepository {
-  String nextRole = 'student';
+  String nextRole = 'reporter';
   int logoutCount = 0;
 
   @override

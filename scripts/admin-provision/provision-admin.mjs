@@ -43,7 +43,7 @@ try {
         name: username,
         email,
         username,
-        role: 'administrator',
+        role: 'admin',
         updated_at: new Date().toISOString(),
       },
     },

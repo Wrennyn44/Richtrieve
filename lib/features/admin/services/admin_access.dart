@@ -4,8 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 enum AdminAccess { signedOut, denied, allowed }
 
 bool isAdminProfileRole(String? role) {
-  final normalized = role?.trim().toLowerCase();
-  return normalized == 'admin' || normalized == 'administrator';
+  return role == 'admin';
 }
 
 final adminAccessProvider = StreamProvider<AdminAccess>((ref) {

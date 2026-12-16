@@ -19,14 +19,12 @@ class UserModel {
     this.avatarUrl,
     this.itemsReportedCount = 0,
     this.itemsFoundCount = 0,
-    this.role = 'student',
+    this.role = 'reporter',
     this.accountStatus = 'Active',
   });
 
   bool get isActiveAdmin {
-    final normalizedRole = role.trim().toLowerCase();
-    return (normalizedRole == 'admin' || normalizedRole == 'administrator') &&
-        accountStatus == 'Active';
+    return role == 'admin' && accountStatus == 'Active';
   }
 
   UserModel copyWith({
@@ -65,7 +63,7 @@ class UserModel {
       avatarUrl: json['avatarUrl'] as String?,
       itemsReportedCount: json['itemsReportedCount'] as int? ?? 0,
       itemsFoundCount: json['itemsFoundCount'] as int? ?? 0,
-      role: json['role'] as String? ?? 'student',
+      role: json['role'] as String? ?? 'reporter',
       accountStatus:
           (json['accountStatus'] ?? json['account_status']) as String? ??
           'Active',
