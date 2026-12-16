@@ -2,7 +2,7 @@
 set -e
 
 if [ ! -d "$HOME/flutter" ]; then
-  git clone https://github.com --depth 1 -b stable "$HOME/flutter"
+  git clone https://github.com/flutter/flutter.git --depth 1 -b stable "$HOME/flutter"
 fi
 
 export PATH="$PATH:$HOME/flutter/bin"
