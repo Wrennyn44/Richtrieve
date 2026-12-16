@@ -62,7 +62,7 @@ class AdminProfileScreen extends ConsumerWidget {
                 _ProfileField(label: 'Username', value: user?.username ?? '—'),
                 _ProfileField(
                   label: 'Authorization',
-                  value: 'Supabase profile role: administrator',
+                  value: 'Supabase profile role: ${user?.role ?? 'admin'}',
                 ),
                 const SizedBox(height: 18),
                 OutlinedButton.icon(

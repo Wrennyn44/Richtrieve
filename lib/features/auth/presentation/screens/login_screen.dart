@@ -11,7 +11,9 @@ import '../widgets/auth_text_field.dart';
 import '../widgets/social_login_button.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.adminOnly = false});
+
+  final bool adminOnly;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -36,13 +38,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
   }
 
+  Future<void> _routeAfterAuth(AuthState authState) async {
+    final user = authState.user;
+    if (user == null) return;
+    if (widget.adminOnly) {
+      if (user.isActiveAdmin) {
+        if (mounted) context.go('/admin/dashboard');
+        return;
+      }
+      await ref.read(authProvider.notifier).logout();
+      if (mounted) {
+        _showError('Access denied: Admin privileges required');
+      }
+      return;
+    }
+    if (mounted) {
+      context.go(user.isActiveAdmin ? '/admin/dashboard' : '/');
+    }
+  }
+
   Future<void> _checkOAuthCallback() async {
     final success = await ref
         .read(authProvider.notifier)
         .handleOAuthCallbackIfPresent();
     if (!mounted) return;
     if (success) {
-      context.go('/');
+      await _routeAfterAuth(ref.read(authProvider));
       return;
     }
     final error = ref.read(authProvider).error;
@@ -87,7 +108,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final result = ref.read(authProvider);
     if (result.isAuthenticated) {
-      if (result.infoMessage != null) {
+      if (result.infoMessage != null && !widget.adminOnly) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
@@ -99,7 +120,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           );
       }
-      context.go('/');
+      await _routeAfterAuth(result);
     } else if (result.error != null) {
       final err = result.error!;
       if (err.toLowerCase().contains('verify')) {
@@ -132,7 +153,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!mounted) return;
     final authState = ref.read(authProvider);
     if (authState.isAuthenticated) {
-      context.go('/');
+      await _routeAfterAuth(authState);
       return;
     }
     final error = authState.error;
@@ -209,9 +230,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               children: [
                 _brand(),
                 const Spacer(),
-                const Text(
-                  'Welcome Back!',
-                  style: TextStyle(
+                Text(
+                  widget.adminOnly ? 'Admin Portal' : 'Welcome Back!',
+                  style: const TextStyle(
                     color: _ink,
                     fontSize: 34,
                     fontWeight: FontWeight.w800,
@@ -219,9 +240,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Sign in to your account and be part of a safer campus.',
-                  style: TextStyle(
+                Text(
+                  widget.adminOnly
+                      ? 'Sign in with an active administrator account.'
+                      : 'Sign in to your account and be part of a safer campus.',
+                  style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 17,
                     height: 1.4,
@@ -303,8 +326,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildTabs(),
-            const SizedBox(height: 22),
+            if (!widget.adminOnly) ...[
+              _buildTabs(),
+              const SizedBox(height: 22),
+            ],
             AuthTextField(
               controller: _identifierController,
               hint: 'Email or Username',
@@ -383,65 +408,73 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               isLoading: isLoading,
               onPressed: _onLogin,
             ),
-            const SizedBox(height: 22),
-            _divider(),
-            const SizedBox(height: 16),
-            SocialLoginButton(
-              text: 'Continue with Google',
-              iconWidget: const GoogleLogo(),
-              onPressed: isLoading ? null : _onGoogleSignIn,
-            ),
-            const SizedBox(height: 18),
-            PressScale(
-              child: Material(
-                color: _lavender,
-                borderRadius: BorderRadius.circular(20),
-                child: InkWell(
-                  onTap: () => context.push('/submit'),
+            if (!widget.adminOnly) ...[
+              const SizedBox(height: 22),
+              _divider(),
+              const SizedBox(height: 16),
+              SocialLoginButton(
+                text: 'Continue with Google',
+                iconWidget: const GoogleLogo(),
+                onPressed: isLoading ? null : _onGoogleSignIn,
+              ),
+              const SizedBox(height: 18),
+              PressScale(
+                child: Material(
+                  color: _lavender,
                   borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.bolt_rounded, color: _purple, size: 34),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Report as Guest',
-                                style: TextStyle(
-                                  color: _ink,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
+                  child: InkWell(
+                    onTap: () => context.push('/submit'),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.bolt_rounded, color: _purple, size: 34),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Report as Guest',
+                                  style: TextStyle(
+                                    color: _ink,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                              ),
-                              SizedBox(height: 3),
-                              Text(
-                                'Submit a report without an account',
-                                style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 13,
+                                SizedBox(height: 3),
+                                Text(
+                                  'Submit a report without an account',
+                                  style: TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 13,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          color: _ink,
-                          size: 26,
-                        ),
-                      ],
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: _ink,
+                            size: 26,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ] else ...[
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () => context.go('/login'),
+                child: const Text('Back to Standard Sign In'),
+              ),
+            ],
           ],
         ),
       ),

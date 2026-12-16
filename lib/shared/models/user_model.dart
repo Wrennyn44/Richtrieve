@@ -7,6 +7,8 @@ class UserModel {
   final String? avatarUrl;
   final int itemsReportedCount;
   final int itemsFoundCount;
+  final String role;
+  final String accountStatus;
 
   const UserModel({
     required this.id,
@@ -17,7 +19,15 @@ class UserModel {
     this.avatarUrl,
     this.itemsReportedCount = 0,
     this.itemsFoundCount = 0,
+    this.role = 'student',
+    this.accountStatus = 'Active',
   });
+
+  bool get isActiveAdmin {
+    final normalizedRole = role.trim().toLowerCase();
+    return (normalizedRole == 'admin' || normalizedRole == 'administrator') &&
+        accountStatus == 'Active';
+  }
 
   UserModel copyWith({
     String? id,
@@ -28,6 +38,8 @@ class UserModel {
     String? avatarUrl,
     int? itemsReportedCount,
     int? itemsFoundCount,
+    String? role,
+    String? accountStatus,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -38,6 +50,8 @@ class UserModel {
       avatarUrl: avatarUrl ?? this.avatarUrl,
       itemsReportedCount: itemsReportedCount ?? this.itemsReportedCount,
       itemsFoundCount: itemsFoundCount ?? this.itemsFoundCount,
+      role: role ?? this.role,
+      accountStatus: accountStatus ?? this.accountStatus,
     );
   }
 
@@ -51,6 +65,10 @@ class UserModel {
       avatarUrl: json['avatarUrl'] as String?,
       itemsReportedCount: json['itemsReportedCount'] as int? ?? 0,
       itemsFoundCount: json['itemsFoundCount'] as int? ?? 0,
+      role: json['role'] as String? ?? 'student',
+      accountStatus:
+          (json['accountStatus'] ?? json['account_status']) as String? ??
+          'Active',
     );
   }
 
@@ -64,6 +82,8 @@ class UserModel {
       'avatarUrl': avatarUrl,
       'itemsReportedCount': itemsReportedCount,
       'itemsFoundCount': itemsFoundCount,
+      'role': role,
+      'accountStatus': accountStatus,
     };
   }
 }

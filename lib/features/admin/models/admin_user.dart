@@ -43,7 +43,7 @@ class AdminUser {
   static String _roleLabel(Object? value) => switch (value) {
     'student' => 'Student',
     'teacher' => 'Teacher',
-    'administrator' => 'Administrator',
+    'admin' || 'administrator' => 'Administrator',
     String role => role,
     _ => 'Student',
   };

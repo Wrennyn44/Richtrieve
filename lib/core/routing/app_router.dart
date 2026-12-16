@@ -198,6 +198,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
+        path: '/admin/login',
+        name: 'admin-login',
+        pageBuilder: (context, state) => _fadeTransition(
+          context: context,
+          state: state,
+          child: const LoginScreen(adminOnly: true),
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
         path: '/admin',
         redirect: (_, _) => '/admin/dashboard',
       ),

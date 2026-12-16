@@ -28,10 +28,8 @@ class AdminAccessGate extends ConsumerWidget {
       ),
       data: (value) => switch (value) {
         AdminAccess.allowed => child,
-        AdminAccess.signedOut => _AccessDenied(
-          message: 'Sign in with an administrator account to continue.',
-          actionLabel: 'Sign in',
-          onPressed: () => context.go('/login'),
+        AdminAccess.signedOut => _RedirectToLogin(
+          onRedirect: () => context.go('/admin/login'),
         ),
         AdminAccess.denied => _AccessDenied(
           message: 'This account does not have administrator access.',
@@ -39,6 +37,34 @@ class AdminAccessGate extends ConsumerWidget {
           onPressed: () => context.go('/'),
         ),
       },
+    );
+  }
+}
+
+class _RedirectToLogin extends StatefulWidget {
+  const _RedirectToLogin({required this.onRedirect});
+
+  final VoidCallback onRedirect;
+
+  @override
+  State<_RedirectToLogin> createState() => _RedirectToLoginState();
+}
+
+class _RedirectToLoginState extends State<_RedirectToLogin> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onRedirect();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _AccessDenied(
+      message: 'Sign in with an administrator account to continue.',
+      actionLabel: 'Sign in',
+      onPressed: widget.onRedirect,
     );
   }
 }

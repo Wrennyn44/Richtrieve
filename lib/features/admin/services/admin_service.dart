@@ -94,6 +94,7 @@ class SupabaseAdminService implements AdminService {
 
   @override
   Future<void> setItemResolved(String itemId, bool resolved) async {
+    _requireAdminUserId();
     await _client
         .from('items')
         .update({
@@ -118,6 +119,7 @@ class SupabaseAdminService implements AdminService {
 
   @override
   Future<void> setClaimStatus(String claimId, String status) async {
+    _requireAdminUserId();
     await _client
         .from('claims')
         .update({
