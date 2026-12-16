@@ -51,27 +51,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
-  Future<void> _onPasswordReset() async {
-    final email = _identifierController.text.trim();
-    final emailError = Validators.validateEmail(email);
-    if (emailError != null) {
-      _showError('Enter your email address to reset your password.');
-      return;
-    }
-
-    final sent = await ref
-        .read(authProvider.notifier)
-        .sendPasswordResetEmail(email: email);
-    if (!mounted) return;
-
-    final authState = ref.read(authProvider);
-    if (sent) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(authState.infoMessage!)));
-    } else if (authState.error != null) {
-      _showError(authState.error!);
-    }
+  void _onPasswordReset() {
+    final identifier = _identifierController.text.trim();
+    final query = Validators.validateEmail(identifier) == null
+        ? '?email=${Uri.encodeComponent(identifier)}'
+        : '';
+    context.push('/forgot-password$query');
   }
 
   void _showError(String message) {

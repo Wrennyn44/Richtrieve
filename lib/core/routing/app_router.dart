@@ -21,10 +21,12 @@ import '../../features/admin/screens/admin_verification_screen.dart'
     deferred as admin_verification_screen;
 import '../../features/admin/widgets/admin_access_gate.dart';
 import '../../features/admin/widgets/admin_shell.dart';
+import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/reset_password_screen.dart';
 import '../../features/auth/presentation/screens/verify_email_screen.dart';
+import '../../features/auth/presentation/screens/verify_recovery_otp_screen.dart';
 import '../../features/feed/presentation/screens/item_detail_screen.dart';
 import '../../features/feed/presentation/screens/pending_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
@@ -325,6 +327,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           context: context,
           state: state,
           child: VerifyEmailScreen(
+            initialEmail: state.uri.queryParameters['email'] ?? '',
+          ),
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/forgot-password',
+        name: 'forgot-password',
+        pageBuilder: (context, state) => _slideTransition(
+          context: context,
+          state: state,
+          child: ForgotPasswordScreen(
+            initialEmail: state.uri.queryParameters['email'] ?? '',
+          ),
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/forgot-password/verify-otp',
+        name: 'verify-recovery-otp',
+        pageBuilder: (context, state) => _slideTransition(
+          context: context,
+          state: state,
+          child: VerifyRecoveryOtpScreen(
             initialEmail: state.uri.queryParameters['email'] ?? '',
           ),
         ),

@@ -1,1 +1,5 @@
 project_id = "uyxcfwtdwrkjrasrhxqc"
+
+[auth.email.template.recovery]
+subject = "Your Richtrieve Password Recovery Code"
+content_path = "./supabase/templates/recovery.html"

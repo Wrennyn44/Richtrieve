@@ -25,6 +25,11 @@ abstract class AuthRepository {
 
   Future<void> sendPasswordResetEmail({required String email});
 
+  Future<void> verifyPasswordResetOtp({
+    required String email,
+    required String token,
+  });
+
   Future<void> updatePassword({required String password});
 
   Future<void> syncUserProfile(UserModel user);
@@ -71,6 +76,24 @@ class SupabaseAuthRepository implements AuthRepository {
     if (message.contains('password should be at least') ||
         message.contains('weak password')) {
       return const AppException('Password must be at least 6 characters.');
+    }
+    if (message.contains('otp_expired') || message.contains('expired')) {
+      return const AppException(
+        'This verification code has expired. Please request a new code.',
+      );
+    }
+    if (message.contains('invalid') &&
+        (message.contains('otp') || message.contains('token'))) {
+      return const AppException(
+        'Invalid verification code. Please check the 6-digit code and try again.',
+      );
+    }
+    if (message.contains('rate limit') ||
+        message.contains('too many requests') ||
+        message.contains('over_email_send_rate_limit')) {
+      return const AppException(
+        'Too many requests. Please wait a moment before trying again.',
+      );
     }
     if (message.contains('email')) {
       return const AppException(
@@ -192,12 +215,16 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signInWithGoogle() async {
-    final launched = await _client.auth.signInWithOAuth(
-      OAuthProvider.google,
-      redirectTo: _authRedirect,
-    );
-    if (!launched) {
-      throw const AppException('Google Sign-In could not be started.');
+    try {
+      final launched = await _client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: _authRedirect,
+      );
+      if (!launched) {
+        throw const AppException('Google Sign-In was cancelled or could not start.');
+      }
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
     }
   }
 
@@ -238,25 +265,40 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<void> sendPasswordResetEmail({required String email}) async {
     try {
-      await _client.auth.resetPasswordForEmail(
-        email.trim(),
-        redirectTo: _passwordResetRedirect,
-      );
+      // Uses Supabase's Recovery OTP template ({{ .Token }}) without a reset link.
+      await _client.auth.resetPasswordForEmail(email.trim());
     } on AuthException catch (error) {
       throw _mapAuthError(error);
     }
   }
 
-  String get _passwordResetRedirect => kIsWeb
-      ? '${Uri.base.origin}/reset-password'
-      : 'io.supabase.flutter://login-callback/reset-password';
+  @override
+  Future<void> verifyPasswordResetOtp({
+    required String email,
+    required String token,
+  }) async {
+    try {
+      final response = await _client.auth.verifyOTP(
+        email: email.trim(),
+        token: token.trim(),
+        type: OtpType.recovery,
+      );
+      if (response.session == null && _client.auth.currentSession == null) {
+        throw const AppException(
+          'Unable to verify the code. Please request a new verification code.',
+        );
+      }
+    } on AuthException catch (error) {
+      throw _mapAuthError(error);
+    }
+  }
 
   @override
   Future<void> updatePassword({required String password}) async {
     try {
       if (_client.auth.currentSession == null) {
         throw const AppException(
-          'Open the password-reset link from your email before choosing a new password.',
+          'Verify your 6-digit recovery code before choosing a new password.',
         );
       }
       await _client.auth.updateUser(UserAttributes(password: password));
@@ -374,6 +416,14 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> sendPasswordResetEmail({required String email}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+  }
+
+  @override
+  Future<void> verifyPasswordResetOtp({
+    required String email,
+    required String token,
+  }) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
   }
 

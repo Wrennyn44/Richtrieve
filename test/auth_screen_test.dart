@@ -6,9 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:my_app/features/auth/data/models/auth_response.dart';
 import 'package:my_app/features/auth/data/repositories/auth_repository.dart';
+import 'package:my_app/features/auth/presentation/screens/forgot_password_screen.dart';
 import 'package:my_app/features/auth/presentation/screens/login_screen.dart';
 import 'package:my_app/features/auth/presentation/screens/register_screen.dart';
+import 'package:my_app/features/auth/presentation/screens/reset_password_screen.dart';
 import 'package:my_app/features/auth/presentation/screens/verify_email_screen.dart';
+import 'package:my_app/features/auth/presentation/screens/verify_recovery_otp_screen.dart';
 import 'package:my_app/features/auth/presentation/state/auth_provider.dart';
 import 'package:my_app/shared/models/user_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -248,33 +251,96 @@ void main() {
     expect(find.text('Please enter a valid email address'), findsNothing);
   });
 
-  testWidgets('forgot password sends a reset email without revealing account '
-      'existence', (tester) async {
-    final repository = _RecordingAuthRepository();
+  testWidgets(
+    'forgot password sends a 6-digit OTP without revealing account existence',
+    (tester) async {
+      final repository = _RecordingAuthRepository();
+      final router = GoRouter(
+        initialLocation: '/login',
+        routes: [
+          GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+          GoRoute(
+            path: '/forgot-password',
+            builder: (_, state) => ForgotPasswordScreen(
+              initialEmail: state.uri.queryParameters['email'] ?? '',
+            ),
+          ),
+          GoRoute(
+            path: '/forgot-password/verify-otp',
+            builder: (_, state) => VerifyRecoveryOtpScreen(
+              initialEmail: state.uri.queryParameters['email'] ?? '',
+            ),
+          ),
+          GoRoute(
+            path: '/reset-password',
+            builder: (_, _) => const ResetPasswordScreen(),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [authRepositoryProvider.overrideWithValue(repository)],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byType(TextFormField).first,
+        'student@richwell.edu.ph',
+      );
+      final resetButton = find.text('Forgot Password?');
+      await tester.ensureVisible(resetButton);
+      await tester.tap(resetButton);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ForgotPasswordScreen), findsOneWidget);
+      await tester.tap(find.text('Send Verification Code'));
+      await tester.pumpAndSettle();
+
+      expect(repository.resetEmail, 'student@richwell.edu.ph');
+      expect(find.byType(VerifyRecoveryOtpScreen), findsOneWidget);
+      expect(
+        find.textContaining('6-digit verification code has been sent'),
+        findsOneWidget,
+      );
+
+      // Paste a complete 6-digit OTP into the first box.
+      await tester.enterText(find.byType(TextFormField).first, '123456');
+      await tester.pump();
+      await tester.tap(find.text('Verify Code'));
+      await tester.pumpAndSettle();
+
+      expect(repository.verifiedOtp, '123456');
+      expect(find.byType(ResetPasswordScreen), findsOneWidget);
+
+      // Update password and return to LoginScreen.
+      final passwordFields = find.byType(TextFormField);
+      await tester.enterText(passwordFields.at(0), 'NewPass123');
+      await tester.enterText(passwordFields.at(1), 'NewPass123');
+      await tester.tap(find.text('Update Password'));
+      await tester.pumpAndSettle();
+
+      expect(repository.updatedPassword, 'NewPass123');
+      expect(find.byType(LoginScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets('reset password screen blocks unauthorized direct access', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [authRepositoryProvider.overrideWithValue(repository)],
-        child: const MaterialApp(home: LoginScreen()),
+        overrides: [authRepositoryProvider.overrideWithValue(FakeAuthRepository())],
+        child: const MaterialApp(home: ResetPasswordScreen()),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.byType(TextFormField).first,
-      'student@richwell.edu.ph',
-    );
-    final resetButton = find.text('Forgot Password?');
-    await tester.ensureVisible(resetButton);
-    await tester.tap(resetButton);
-    await tester.pumpAndSettle();
-
-    expect(repository.resetEmail, 'student@richwell.edu.ph');
-    expect(
-      find.text(
-        'If an account exists for this email, a password reset link has been sent.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Verification Required'), findsOneWidget);
+    expect(find.text('Go to Forgot Password'), findsOneWidget);
   });
 
   testWidgets('verify email screen checks Supabase link verification', (
@@ -311,6 +377,8 @@ class _RecordingAuthRepository extends FakeAuthRepository {
   String? identifier;
   String? resetEmail;
   String? verifiedEmail;
+  String? verifiedOtp;
+  String? updatedPassword;
 
   @override
   Future<AuthResponse> verifyEmail({required String email}) async {
@@ -330,6 +398,20 @@ class _RecordingAuthRepository extends FakeAuthRepository {
   @override
   Future<void> sendPasswordResetEmail({required String email}) async {
     resetEmail = email;
+  }
+
+  @override
+  Future<void> verifyPasswordResetOtp({
+    required String email,
+    required String token,
+  }) async {
+    verifiedEmail = email;
+    verifiedOtp = token;
+  }
+
+  @override
+  Future<void> updatePassword({required String password}) async {
+    updatedPassword = password;
   }
 }
 

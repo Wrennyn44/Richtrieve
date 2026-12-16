@@ -18,6 +18,8 @@ class AuthState {
   final String? error;
   final String? infoMessage;
   final bool profileSyncPending;
+  final bool recoveryVerified;
+  final String? recoveryEmail;
 
   const AuthState({
     this.isLoading = false,
@@ -25,6 +27,8 @@ class AuthState {
     this.error,
     this.infoMessage,
     this.profileSyncPending = false,
+    this.recoveryVerified = false,
+    this.recoveryEmail,
   });
 
   bool get isAuthenticated => user != null;
@@ -35,6 +39,9 @@ class AuthState {
     String? error,
     String? infoMessage,
     bool? profileSyncPending,
+    bool? recoveryVerified,
+    String? recoveryEmail,
+    bool clearRecoveryEmail = false,
   }) {
     return AuthState(
       isLoading: isLoading ?? this.isLoading,
@@ -42,6 +49,10 @@ class AuthState {
       error: error,
       infoMessage: infoMessage,
       profileSyncPending: profileSyncPending ?? this.profileSyncPending,
+      recoveryVerified: recoveryVerified ?? this.recoveryVerified,
+      recoveryEmail: clearRecoveryEmail
+          ? null
+          : (recoveryEmail ?? this.recoveryEmail),
     );
   }
 }
@@ -213,13 +224,22 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<bool> sendPasswordResetEmail({required String email}) async {
     if (state.isLoading) return false;
-    state = state.copyWith(isLoading: true, error: null, infoMessage: null);
+    final cleanEmail = email.trim();
+    state = state.copyWith(
+      isLoading: true,
+      error: null,
+      infoMessage: null,
+      recoveryVerified: false,
+      recoveryEmail: cleanEmail,
+    );
     try {
-      await _repository.sendPasswordResetEmail(email: email);
+      await _repository.sendPasswordResetEmail(email: cleanEmail);
       state = state.copyWith(
+        recoveryEmail: cleanEmail,
+        recoveryVerified: false,
         infoMessage:
-            'If an account exists for this email, a password reset link '
-            'has been sent.',
+            'If an account exists for this email, a 6-digit verification '
+            'code has been sent.',
       );
       return true;
     } catch (e) {
@@ -233,6 +253,35 @@ class AuthNotifier extends StateNotifier<AuthState> {
           infoMessage: state.infoMessage,
         );
       }
+    }
+  }
+
+  Future<bool> verifyPasswordResetOtp({
+    required String email,
+    required String token,
+  }) async {
+    if (state.isLoading) return false;
+    final cleanEmail = email.trim();
+    state = state.copyWith(isLoading: true, error: null, infoMessage: null);
+    try {
+      await _repository.verifyPasswordResetOtp(
+        email: cleanEmail,
+        token: token.trim(),
+      );
+      state = state.copyWith(
+        isLoading: false,
+        recoveryVerified: true,
+        recoveryEmail: cleanEmail,
+        infoMessage: 'Code verified. Choose a new password.',
+      );
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        recoveryVerified: false,
+        error: _formatError(e),
+      );
+      return false;
     }
   }
 
@@ -405,6 +454,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       await _repository.updatePassword(password: password);
       state = state.copyWith(
         isLoading: false,
+        recoveryVerified: false,
+        clearRecoveryEmail: true,
         infoMessage: 'Your password has been updated.',
       );
       return true;
@@ -412,6 +463,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = state.copyWith(isLoading: false, error: _formatError(e));
       return false;
     }
+  }
+
+  Future<void> clearRecoverySession() async {
+    try {
+      await _repository.logout();
+    } catch (_) {
+      // Ignore signOut errors after password reset; state is cleared below.
+    }
+    state = const AuthState();
   }
 
   Future<bool> handleOAuthCallbackIfPresent() async {
