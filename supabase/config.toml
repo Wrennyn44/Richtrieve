@@ -1,5 +1,18 @@
 project_id = "uyxcfwtdwrkjrasrhxqc"
 
+[auth.email]
+enable_confirmations = true
+otp_length = 6
+
+[auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_API_KEY)"
+admin_email = "onboarding@resend.dev"
+sender_name = "Richtrieve"
+
 [auth.email.template.confirmation]
 subject = "Verify Your Richtrieve Email Code"
 content_path = "./supabase/templates/confirm_signup.html"

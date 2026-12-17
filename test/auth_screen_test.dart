@@ -291,64 +291,45 @@ void main() {
     expect(find.text('Please enter a valid email address'), findsNothing);
   });
 
-  testWidgets(
-    'forgot password opens compact OTP popup, verifies 6-digit code, and updates password',
-    (tester) async {
-      final repository = _RecordingAuthRepository();
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [authRepositoryProvider.overrideWithValue(repository)],
-          child: const MaterialApp(home: LoginScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
+  testWidgets('forgot password sends a Supabase reset email', (tester) async {
+    final repository = _RecordingAuthRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authRepositoryProvider.overrideWithValue(repository)],
+        child: const MaterialApp(home: LoginScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      await tester.enterText(
-        find.byType(TextFormField).first,
-        'student@richwell.edu.ph',
-      );
-      final resetButton = find.text('Forgot Password?');
-      await tester.ensureVisible(resetButton);
-      await tester.tap(resetButton);
-      await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'student@richwell.edu.ph',
+    );
+    final resetButton = find.text('Forgot Password?');
+    await tester.ensureVisible(resetButton);
+    await tester.tap(resetButton);
+    await tester.pumpAndSettle();
 
-      expect(find.byType(ForgotPasswordOtpDialog), findsOneWidget);
-      await tester.tap(find.text('Send Verification Code'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(ForgotPasswordOtpDialog), findsOneWidget);
+    await tester.tap(find.text('Send Reset Email'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
 
-      expect(repository.resetEmail, 'student@richwell.edu.ph');
-      expect(find.text('Verify Your Email'), findsOneWidget);
-      expect(find.text('st***@richwell.edu.ph'), findsOneWidget);
+    expect(repository.resetEmail, 'student@richwell.edu.ph');
+    expect(find.text('Password Reset Email Sent'), findsOneWidget);
+    expect(find.text('st***@richwell.edu.ph'), findsOneWidget);
 
-      // Paste a complete 6-digit OTP into the first box inside the popup,
-      // which auto-verifies and advances to Create New Password.
-      final dialogFields = find.descendant(
-        of: find.byType(ForgotPasswordOtpDialog),
-        matching: find.byType(TextFormField),
-      );
-      await tester.enterText(dialogFields.first, '123456');
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+    final otpFields = find.descendant(
+      of: find.byType(ForgotPasswordOtpDialog),
+      matching: find.byType(TextFormField),
+    );
+    await tester.enterText(otpFields.first, '123456');
+    await tester.tap(find.text('Verify'));
+    await tester.pumpAndSettle();
 
-      expect(repository.verifiedOtp, '123456');
-      expect(find.text('Create New Password'), findsOneWidget);
-
-      // Update password and return to LoginScreen.
-      final passwordFields = find.descendant(
-        of: find.byType(ForgotPasswordOtpDialog),
-        matching: find.byType(TextFormField),
-      );
-      await tester.enterText(passwordFields.at(0), 'NewPass123');
-      await tester.enterText(passwordFields.at(1), 'NewPass123');
-      await tester.tap(find.text('Update Password'));
-      await tester.pumpAndSettle();
-
-      expect(repository.updatedPassword, 'NewPass123');
-      expect(find.byType(ForgotPasswordOtpDialog), findsNothing);
-      expect(find.byType(LoginScreen), findsOneWidget);
-    },
-  );
+    expect(repository.verifiedEmail, 'student@richwell.edu.ph');
+    expect(repository.verifiedOtp, '123456');
+  });
 
   testWidgets('reset password screen blocks unauthorized direct access', (
     tester,
@@ -388,8 +369,10 @@ void main() {
 
     expect(find.text('Verify Your Email'), findsOneWidget);
     expect(find.text('student@richwell.edu.ph'), findsOneWidget);
-    expect(find.text('Resend Code'), findsOneWidget);
-    await tester.tap(find.text("I've verified my email link"));
+    expect(find.text('Resend Link'), findsOneWidget);
+    final linkButton = find.text("I've Verified My Email");
+    await tester.ensureVisible(linkButton);
+    await tester.tap(linkButton);
     await tester.pumpAndSettle();
 
     expect(repository.verifiedEmail, 'student@richwell.edu.ph');
@@ -411,7 +394,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextFormField).first, '123456');
-    await tester.tap(find.text('Verify Email'));
+    await tester.tap(find.text('Verify Code'));
     await tester.pumpAndSettle();
 
     expect(repository.verifiedOtpEmail, 'student@richwell.edu.ph');
@@ -465,6 +448,7 @@ class _RecordingAuthRepository extends FakeAuthRepository {
   }) async {
     verifiedEmail = email;
     verifiedOtp = token;
+    throw StateError('Stop navigation in unit test');
   }
 
   @override

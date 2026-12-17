@@ -9,7 +9,7 @@ import '../../../../shared/models/user_model.dart';
 import '../../data/repositories/auth_repository.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  return FirebaseAuthRepository();
+  return SupabaseAuthRepository();
 });
 
 class AuthState {

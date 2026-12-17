@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -219,7 +218,7 @@ class SupabaseAdminService implements AdminService {
   }
 
   String _requireAdminUserId() {
-    final userId = fb.FirebaseAuth.instance.currentUser?.uid;
+    final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId == null) {
       throw StateError('An authenticated administrator is required.');
     }

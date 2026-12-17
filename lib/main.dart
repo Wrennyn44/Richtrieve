@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -9,7 +7,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/theme/app_theme.dart';
-import 'firebase_options.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment(
@@ -26,21 +23,14 @@ void main() {
     );
   }
 
-  // Start Firebase Auth + Supabase DB/Storage initialization without blocking
-  // the first frame.
   final initFuture = _initializeServices();
   runApp(_AppBootstrap(initialFuture: initFuture));
 }
 
 Future<void> _initializeServices() async {
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  ).timeout(const Duration(seconds: 10));
-
   await Supabase.initialize(
     url: supabaseUrl,
     publishableKey: supabasePublishableKey,
-    accessToken: () async => FirebaseAuth.instance.currentUser?.getIdToken(),
   ).timeout(const Duration(seconds: 10));
 }
 

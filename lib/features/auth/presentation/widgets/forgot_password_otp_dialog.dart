@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/validators.dart';
@@ -40,6 +41,7 @@ class _ForgotPasswordOtpDialogState
 
   _RecoveryStep _step = _RecoveryStep.enterEmail;
   String? _localError;
+  String _otpCode = '';
   int _resendCooldown = 0;
   Timer? _cooldownTimer;
 
@@ -110,13 +112,40 @@ class _ForgotPasswordOtpDialogState
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text('A new password reset link has been sent.'),
+            content: Text('A new password reset code has been sent.'),
             backgroundColor: AppColors.primary,
           ),
         );
     } else {
       setState(() => _localError = ref.read(authProvider).error);
     }
+  }
+
+  Future<void> _verifyResetCode() async {
+    if (ref.read(authProvider).isLoading) return;
+    if (_otpCode.length != 6) {
+      setState(
+        () => _localError = 'Enter the complete 6-digit verification code.',
+      );
+      return;
+    }
+
+    setState(() => _localError = null);
+    final verified = await ref
+        .read(authProvider.notifier)
+        .verifyPasswordResetOtp(
+          email: _emailController.text.trim(),
+          token: _otpCode,
+        );
+    if (!mounted) return;
+
+    if (verified) {
+      Navigator.of(context).pop();
+      context.go('/reset-password');
+      return;
+    }
+
+    setState(() => _localError = ref.read(authProvider).error);
   }
 
   @override
@@ -214,7 +243,7 @@ class _ForgotPasswordOtpDialogState
           ),
           const SizedBox(height: 6),
           const Text(
-            'Enter your registered email address and Firebase will send a secure password reset link.',
+            'Enter your registered email address and Supabase will send a 6-digit password reset code.',
             style: TextStyle(
               color: AppColors.textSecondary,
               fontSize: 14,
@@ -270,7 +299,7 @@ class _ForgotPasswordOtpDialogState
         ),
         const SizedBox(height: 6),
         const Text(
-          'Open the email sent to your address and follow the password reset link to choose a new password.',
+          'Enter the 6-digit verification code sent to your email.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: AppColors.textSecondary,
@@ -309,15 +338,28 @@ class _ForgotPasswordOtpDialogState
           ),
         ],
         const SizedBox(height: 20),
+        OtpCodeInput(
+          enabled: !isLoading,
+          onChanged: (code) {
+            setState(() {
+              _otpCode = code;
+              _localError = null;
+            });
+          },
+          onCompleted: (_) {},
+        ),
+        const SizedBox(height: 18),
         PrimaryButton(
-          text: 'Back to Sign In',
-          onPressed: () => Navigator.of(context).pop(),
+          text: 'Verify',
+          isLoading: isLoading,
+          onPressed: isLoading ? null : _verifyResetCode,
         ),
         const SizedBox(height: 10),
         Center(
           child: TextButton(
-            onPressed:
-                (_resendCooldown > 0 || isLoading) ? null : _resendResetEmail,
+            onPressed: (_resendCooldown > 0 || isLoading)
+                ? null
+                : _resendResetEmail,
             child: Text(
               _resendCooldown > 0
                   ? 'Resend Email (${_resendCooldown}s)'

@@ -9,6 +9,7 @@ import '../../../../core/utils/validators.dart';
 import '../../../../shared/widgets/primary_button.dart';
 import '../state/auth_provider.dart';
 import '../widgets/auth_text_field.dart';
+import '../widgets/otp_code_input.dart';
 
 class VerifyEmailScreen extends ConsumerStatefulWidget {
   const VerifyEmailScreen({super.key, this.initialEmail = ''});
@@ -21,6 +22,7 @@ class VerifyEmailScreen extends ConsumerStatefulWidget {
 
 class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   late final TextEditingController _emailController;
+  String _otpCode = '';
   int _resendCooldown = 0;
   Timer? _cooldownTimer;
 
@@ -61,11 +63,43 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       _showSnackBar(emailError, isError: true);
       return;
     }
+
     if (ref.read(authProvider).isLoading) return;
 
     final success = await ref
         .read(authProvider.notifier)
         .verifyEmail(email: email);
+    if (!mounted) return;
+
+    if (success) {
+      context.go('/');
+      return;
+    }
+    final error = ref.read(authProvider).error;
+    if (error != null) {
+      _showSnackBar(error, isError: true);
+    }
+  }
+
+  Future<void> _onVerifyOtp() async {
+    final email = _emailController.text.trim();
+    final emailError = Validators.validateEmail(email);
+    if (emailError != null) {
+      _showSnackBar(emailError, isError: true);
+      return;
+    }
+    if (_otpCode.length != 6) {
+      _showSnackBar(
+        'Enter the complete 6-digit verification code.',
+        isError: true,
+      );
+      return;
+    }
+    if (ref.read(authProvider).isLoading) return;
+
+    final success = await ref
+        .read(authProvider.notifier)
+        .verifyEmailOtp(email: email, token: _otpCode);
     if (!mounted) return;
 
     if (success) {
@@ -173,7 +207,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     const SizedBox(height: 8),
                     Text(
                       hasPrefilledEmail
-                          ? 'Open the Firebase verification link sent to'
+                          ? 'Open the Supabase verification link sent to'
                           : 'Enter your registered email, open its verification link, then continue.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
@@ -224,6 +258,22 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                         height: 1.45,
                       ),
                     ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Or enter the 6-digit code from the email:',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OtpCodeInput(
+                      enabled: !authState.isLoading,
+                      onChanged: (code) => setState(() => _otpCode = code),
+                      onCompleted: (_) {},
+                    ),
                     if (authState.error != null) ...[
                       const SizedBox(height: 12),
                       Text(
@@ -238,8 +288,13 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     ],
                     const SizedBox(height: 24),
                     PrimaryButton(
-                      text: "I've Verified My Email",
+                      text: 'Verify Code',
                       isLoading: authState.isLoading,
+                      onPressed: authState.isLoading ? null : _onVerifyOtp,
+                    ),
+                    const SizedBox(height: 14),
+                    PrimaryButton(
+                      text: "I've Verified My Email",
                       onPressed: authState.isLoading ? null : _onVerify,
                     ),
                     const SizedBox(height: 14),
