@@ -292,7 +292,9 @@ class FirebaseAuthRepository implements AuthRepository {
     required String email,
     required String token,
   }) async {
-    return verifyEmail(email: email);
+    throw const AppException(
+      'Firebase email verification uses a link; a 6-digit OTP is not supported.',
+    );
   }
 
   @override
@@ -325,8 +327,7 @@ class FirebaseAuthRepository implements AuthRepository {
     required String token,
   }) async {
     throw const AppException(
-      'Firebase password recovery uses a link sent to your email, not a '
-      '6-digit code.',
+      'Firebase password recovery uses a reset link; a 6-digit OTP is not supported.',
     );
   }
 
@@ -448,7 +449,7 @@ class FakeAuthRepository implements AuthRepository {
     required String email,
     required String token,
   }) async {
-    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
     return AuthResponse(
       token: 'fake_verified_jwt_token',
       user: UserModel(
