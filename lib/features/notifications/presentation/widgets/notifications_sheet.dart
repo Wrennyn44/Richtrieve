@@ -117,7 +117,10 @@ class _NotificationTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final (icon, color) = switch (notification.type) {
-      'report_approved' => (Icons.check_circle_outline_rounded, AppTokens.found),
+      'report_approved' => (
+        Icons.check_circle_outline_rounded,
+        AppTokens.found,
+      ),
       'report_rejected' => (Icons.cancel_outlined, AppTokens.lost),
       'report_needs_revision' => (
         Icons.edit_note_rounded,
@@ -148,10 +151,7 @@ class _NotificationTile extends ConsumerWidget {
             Container(
               width: 8,
               height: 8,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-              ),
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
         ],
       ),
@@ -162,7 +162,9 @@ class _NotificationTile extends ConsumerWidget {
           Text(notification.message),
           const SizedBox(height: 4),
           Text(
-            DateFormat.yMMMd().add_jm().format(notification.createdAt.toLocal()),
+            DateFormat.yMMMd().add_jm().format(
+              notification.createdAt.toLocal(),
+            ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthResponse;
 
 import '../../../../core/error/exceptions.dart';
@@ -29,6 +31,8 @@ abstract class AuthRepository {
     required String email,
     required String token,
   });
+  bool get isRecoverySessionValid;
+  String? get recoveryUserId;
   Future<void> updatePassword({required String password});
   Future<void> syncUserProfile(UserModel user);
   Future<void> signInWithGoogle();
@@ -54,18 +58,53 @@ class SupabaseAuthRepository implements AuthRepository {
     : _supabase = supabaseClient ?? Supabase.instance.client;
 
   final SupabaseClient _supabase;
+  bool _recoveryVerified = false;
+  String? _recoveryUserId;
+
+  @override
+  String? get recoveryUserId => _recoveryUserId;
+
+  @override
+  bool get isRecoverySessionValid {
+    final session = _supabase.auth.currentSession;
+    if (!_recoveryVerified ||
+        _recoveryUserId == null ||
+        session == null ||
+        session.isExpired) {
+      return false;
+    }
+    return session.user.id == _recoveryUserId;
+  }
 
   AppException _mapAuthError(Object error) {
+    if (error is AppException) return error;
+    if (error is TimeoutException) {
+      return const AppException(
+        'The request timed out. Check your connection and try again.',
+      );
+    }
     if (error is AuthException) {
       final message = error.message.toLowerCase();
-      if (error.statusCode == '500' &&
-          (message.contains('error sending confirmation email') ||
-              message.contains('unexpected_failure') ||
-              message.contains('only send testing emails'))) {
+      if (message.contains('network') ||
+          message.contains('socket') ||
+          message.contains('failed to fetch')) {
         return const AppException(
-          'Email verification is temporarily unavailable. '
-          'Use the Resend account email for testing or configure '
-          'and verify a production sending domain.',
+          'Network error. Check your internet connection and try again.',
+        );
+      }
+      if (message.contains('otp_expired') ||
+          message.contains('token has expired') ||
+          message.contains('expired')) {
+        return const AppException(
+          'This verification code has expired. Request a new code.',
+        );
+      }
+      if (message.contains('token') &&
+          (message.contains('invalid') ||
+              message.contains('expired') ||
+              message.contains('otp'))) {
+        return const AppException(
+          'The verification code is invalid or has expired.',
         );
       }
       switch (error.statusCode) {
@@ -86,6 +125,13 @@ class SupabaseAuthRepository implements AuthRepository {
           return const AppException(
             'Too many requests. Please wait a moment before trying again.',
           );
+      }
+      if (error.statusCode == '500' &&
+          (message.contains('error sending') ||
+              message.contains('unexpected_failure'))) {
+        return const AppException(
+          'The email could not be sent. Please try again.',
+        );
       }
       return AppException(error.message);
     }
@@ -219,6 +265,10 @@ class SupabaseAuthRepository implements AuthRepository {
       if (response.session == null) {
         return const RegistrationResult(requireEmailVerification: true);
       }
+      if (user.emailConfirmedAt == null) {
+        await _supabase.auth.signOut();
+        return const RegistrationResult(requireEmailVerification: true);
+      }
       var profileSyncPending = false;
       try {
         await _syncAndFetchProfile(
@@ -322,20 +372,48 @@ class SupabaseAuthRepository implements AuthRepository {
     required String token,
   }) async {
     try {
-      await _supabase.auth.verifyOTP(
+      final response = await _supabase.auth.verifyOTP(
         email: email,
         token: token,
         type: OtpType.recovery,
       );
+      if (response.session == null) {
+        _recoveryVerified = false;
+        _recoveryVerified = false;
+        _recoveryUserId = null;
+        throw const AppException(
+          'The recovery session could not be established. Request a new code.',
+        );
+      }
+      final session = response.session!;
+      _recoveryVerified =
+          session.user.email?.trim().toLowerCase() ==
+          email.trim().toLowerCase();
+      if (!_recoveryVerified) {
+        _recoveryUserId = null;
+        throw const AppException(
+          'The recovery session does not match this email.',
+        );
+      }
+      _recoveryUserId = session.user.id;
     } catch (error) {
+      _recoveryVerified = false;
+      _recoveryUserId = null;
       throw _mapAuthError(error);
     }
   }
 
   @override
   Future<void> updatePassword({required String password}) async {
+    if (!isRecoverySessionValid) {
+      throw const AppException(
+        'Verify a password recovery code before updating the password.',
+      );
+    }
     try {
       await _supabase.auth.updateUser(UserAttributes(password: password));
+      _recoveryVerified = false;
+      _recoveryUserId = null;
     } catch (error) {
       throw _mapAuthError(error);
     }
@@ -368,6 +446,25 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Stream<UserModel?> authStateChanges() {
     return _supabase.auth.onAuthStateChange.asyncExpand((state) async* {
+      if (state.event == AuthChangeEvent.passwordRecovery) {
+        _recoveryVerified = false;
+        _recoveryUserId = null;
+        yield null;
+        return;
+      }
+      if (state.event == AuthChangeEvent.signedOut) {
+        _recoveryVerified = false;
+        _recoveryUserId = null;
+        yield null;
+        return;
+      }
+      if (_recoveryUserId != null &&
+          (state.session == null ||
+              state.session!.isExpired ||
+              state.session!.user.id != _recoveryUserId)) {
+        _recoveryVerified = false;
+        _recoveryUserId = null;
+      }
       final user = state.session?.user;
       if (user == null || user.emailConfirmedAt == null) {
         yield null;
@@ -382,10 +479,20 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> logout() => _supabase.auth.signOut();
+  Future<void> logout() {
+    _recoveryVerified = false;
+    _recoveryUserId = null;
+    return _supabase.auth.signOut();
+  }
 }
 
 class FakeAuthRepository implements AuthRepository {
+  @override
+  bool get isRecoverySessionValid => false;
+
+  @override
+  String? get recoveryUserId => null;
+
   @override
   Future<AuthResponse> login({
     required String identifier,

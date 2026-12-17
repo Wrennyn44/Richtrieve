@@ -241,6 +241,62 @@ void main() {
     },
   );
 
+  test('valid recovery OTP establishes authorized recovery state', () async {
+    final repository = _RecoverySessionRepository();
+    final notifier = AuthNotifier(repository);
+    addTearDown(notifier.dispose);
+
+    final verified = await notifier.verifyPasswordResetOtp(
+      email: 'student@richwell.edu.ph',
+      token: '123456',
+    );
+
+    expect(verified, isTrue);
+    expect(notifier.state.recoveryVerified, isTrue);
+    expect(notifier.state.recoverySessionValid, isTrue);
+    expect(notifier.state.recoveryUserId, 'recovery-user');
+  });
+
+  test('expired or replaced recovery sessions are rejected', () async {
+    final repository = _RecoverySessionRepository();
+    repository.expired = true;
+    final notifier = AuthNotifier(repository);
+    addTearDown(notifier.dispose);
+
+    final verified = await notifier.verifyPasswordResetOtp(
+      email: 'student@richwell.edu.ph',
+      token: '123456',
+    );
+
+    expect(verified, isFalse);
+    expect(notifier.state.recoveryVerified, isFalse);
+  });
+
+  test('recovery session belonging to another user is rejected', () async {
+    final repository = _MismatchedRecoverySessionRepository();
+    final notifier = AuthNotifier(repository);
+    addTearDown(notifier.dispose);
+
+    final verified = await notifier.verifyPasswordResetOtp(
+      email: 'student@richwell.edu.ph',
+      token: '123456',
+    );
+
+    expect(verified, isFalse);
+    expect(notifier.state.recoveryUserId, isNull);
+  });
+
+  test('ordinary session cannot use recovery-only password update', () async {
+    final repository = _OrdinarySessionRepository();
+    final notifier = AuthNotifier(repository);
+    addTearDown(notifier.dispose);
+
+    final updated = await notifier.updatePassword(password: 'new-password');
+
+    expect(updated, isFalse);
+    expect(repository.updatedPassword, isNull);
+  });
+
   test(
     'a failed profile write is retried at the next successful sign-in',
     () async {
@@ -527,7 +583,58 @@ class _PasswordUpdateRepository extends FakeAuthRepository {
   String? updatedPassword;
 
   @override
+  bool get isRecoverySessionValid => true;
+
+  @override
+  String? get recoveryUserId => 'recovery-user';
+
+  @override
   Future<void> updatePassword({required String password}) async {
     updatedPassword = password;
   }
+}
+
+class _RecoverySessionRepository extends FakeAuthRepository {
+  bool expired = false;
+
+  @override
+  bool get isRecoverySessionValid => !expired;
+
+  @override
+  String? get recoveryUserId => expired ? null : 'recovery-user';
+
+  @override
+  Future<void> verifyPasswordResetOtp({
+    required String email,
+    required String token,
+  }) async {}
+
+  @override
+  Future<void> updatePassword({required String password}) async {}
+}
+
+class _OrdinarySessionRepository extends FakeAuthRepository {
+  String? updatedPassword;
+
+  @override
+  bool get isRecoverySessionValid => false;
+
+  @override
+  Future<void> updatePassword({required String password}) async {
+    throw StateError('Recovery authorization required');
+  }
+}
+
+class _MismatchedRecoverySessionRepository extends FakeAuthRepository {
+  @override
+  bool get isRecoverySessionValid => false;
+
+  @override
+  String? get recoveryUserId => null;
+
+  @override
+  Future<void> verifyPasswordResetOtp({
+    required String email,
+    required String token,
+  }) async {}
 }

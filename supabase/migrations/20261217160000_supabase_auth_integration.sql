@@ -62,3 +62,9 @@ begin
   return v_profile;
 end;
 $$;
+
+revoke all on function public.sync_supabase_profile(text, text, text, text, text) from public;
+revoke execute on function public.sync_supabase_profile(text, text, text, text, text) from anon;
+grant execute on function public.sync_supabase_profile(text, text, text, text, text) to authenticated;
+
+NOTIFY pgrst, 'reload schema';

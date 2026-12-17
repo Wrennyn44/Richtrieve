@@ -19,7 +19,10 @@ class AuthState {
   final String? infoMessage;
   final bool profileSyncPending;
   final bool recoveryVerified;
+  final bool recoverySessionValid;
   final String? recoveryEmail;
+  final String? recoveryUserId;
+  final String? pendingVerificationEmail;
 
   const AuthState({
     this.isLoading = false,
@@ -28,7 +31,10 @@ class AuthState {
     this.infoMessage,
     this.profileSyncPending = false,
     this.recoveryVerified = false,
+    this.recoverySessionValid = false,
     this.recoveryEmail,
+    this.recoveryUserId,
+    this.pendingVerificationEmail,
   });
 
   bool get isAuthenticated => user != null;
@@ -40,8 +46,14 @@ class AuthState {
     String? infoMessage,
     bool? profileSyncPending,
     bool? recoveryVerified,
+    bool? recoverySessionValid,
     String? recoveryEmail,
+    String? recoveryUserId,
+    String? pendingVerificationEmail,
     bool clearRecoveryEmail = false,
+    bool clearRecovery = false,
+    bool clearRecoveryAuthorization = false,
+    bool clearPendingVerificationEmail = false,
   }) {
     return AuthState(
       isLoading: isLoading ?? this.isLoading,
@@ -49,10 +61,21 @@ class AuthState {
       error: error,
       infoMessage: infoMessage,
       profileSyncPending: profileSyncPending ?? this.profileSyncPending,
-      recoveryVerified: recoveryVerified ?? this.recoveryVerified,
-      recoveryEmail: clearRecoveryEmail
+      recoveryVerified: (clearRecovery || clearRecoveryAuthorization)
+          ? false
+          : (recoveryVerified ?? this.recoveryVerified),
+      recoverySessionValid: (clearRecovery || clearRecoveryAuthorization)
+          ? false
+          : (recoverySessionValid ?? this.recoverySessionValid),
+      recoveryEmail: clearRecovery
           ? null
-          : (recoveryEmail ?? this.recoveryEmail),
+          : (clearRecoveryEmail ? null : (recoveryEmail ?? this.recoveryEmail)),
+      recoveryUserId: (clearRecovery || clearRecoveryAuthorization)
+          ? null
+          : (recoveryUserId ?? this.recoveryUserId),
+      pendingVerificationEmail: clearPendingVerificationEmail
+          ? null
+          : (pendingVerificationEmail ?? this.pendingVerificationEmail),
     );
   }
 }
@@ -66,10 +89,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
       (user) async {
         if (state.isLoading) return;
         if (user == null) {
+          if (state.recoveryVerified && !_repository.isRecoverySessionValid) {
+            state = state.copyWith(clearRecovery: true);
+          }
           if (state.user != null) {
             state = const AuthState();
           }
           return;
+        }
+        if (state.recoveryUserId != null &&
+            !_repository.isRecoverySessionValid) {
+          state = state.copyWith(clearRecovery: true);
         }
         final hydrated = await _hydrateUserMeta(user);
         if (state.isLoading) return;
@@ -229,7 +259,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       isLoading: true,
       error: null,
       infoMessage: null,
-      recoveryVerified: false,
+      clearRecoveryAuthorization: true,
       recoveryEmail: cleanEmail,
     );
     try {
@@ -237,9 +267,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = state.copyWith(
         recoveryEmail: cleanEmail,
         recoveryVerified: false,
+        recoverySessionValid: false,
+        recoveryUserId: null,
         infoMessage:
-            'If an account exists for this email, a password reset link '
-            'has been sent.',
+            'If an account exists for this email, a 6-digit password reset code '
+            'request was accepted.',
       );
       return true;
     } catch (e) {
@@ -265,7 +297,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(
       isLoading: true,
       error: null,
-      recoveryVerified: false,
+      clearRecoveryAuthorization: true,
       recoveryEmail: cleanEmail,
     );
     try {
@@ -273,10 +305,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
         email: cleanEmail,
         token: token.trim(),
       );
+      final recoveryUserId = _repository.recoveryUserId;
+      if (recoveryUserId == null || !_repository.isRecoverySessionValid) {
+        state = state.copyWith(
+          isLoading: false,
+          clearRecovery: true,
+          error: 'The recovery session is no longer valid.',
+        );
+        return false;
+      }
       state = state.copyWith(
         isLoading: false,
         recoveryVerified: true,
+        recoverySessionValid: true,
         recoveryEmail: cleanEmail,
+        recoveryUserId: recoveryUserId,
         infoMessage: 'Recovery code verified.',
       );
       return true;
@@ -284,6 +327,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = state.copyWith(
         isLoading: false,
         recoveryVerified: false,
+        recoverySessionValid: false,
+        recoveryUserId: null,
         error: _formatError(e),
       );
       return false;
@@ -323,6 +368,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
               ? 'Your account was created, but its profile could not be saved. '
                     'We will retry when you sign in again.'
               : 'Your account was created successfully.',
+        );
+      } else if (result.requireEmailVerification) {
+        await _saveUserMeta(
+          email: email,
+          username: username,
+          studentId: studentId,
+        );
+        await _setProfileSyncPending(email, result.profileSyncPending);
+        state = state.copyWith(
+          isLoading: false,
+          pendingVerificationEmail: email.trim(),
+          infoMessage: 'Account created! Enter the verification code sent to your email.',
         );
       } else {
         await _saveUserMeta(
@@ -486,8 +543,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       await _repository.updatePassword(password: password);
       state = state.copyWith(
         isLoading: false,
-        recoveryVerified: false,
-        clearRecoveryEmail: true,
+        clearRecovery: true,
         infoMessage: 'Your password has been updated.',
       );
       return true;

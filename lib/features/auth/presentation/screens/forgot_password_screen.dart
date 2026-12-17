@@ -53,13 +53,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              authState.infoMessage ??
-                  'If an account exists for this email, a 6-digit verification code has been sent.',
+              authState.infoMessage ?? 'If an account exists for this email, a 6-digit verification code request was accepted.',
             ),
             backgroundColor: AppColors.primary,
           ),
         );
-      context.push('/forgot-password/verify-otp?email=${Uri.encodeComponent(email)}');
+      context.push(
+        '/forgot-password/verify-otp?email=${Uri.encodeComponent(email)}',
+      );
       return;
     }
 

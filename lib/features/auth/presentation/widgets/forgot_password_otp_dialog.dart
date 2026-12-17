@@ -112,7 +112,7 @@ class _ForgotPasswordOtpDialogState
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text('A new password reset code has been sent.'),
+            content: Text('A new password reset code request was accepted.'),
             backgroundColor: AppColors.primary,
           ),
         );

@@ -74,7 +74,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
-    final isAuthorized = authState.recoveryVerified || authState.isAuthenticated;
+    final isAuthorized =
+        authState.recoveryVerified && authState.recoverySessionValid;
 
     return Scaffold(
       backgroundColor: AppColors.background,

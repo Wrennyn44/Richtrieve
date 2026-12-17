@@ -181,7 +181,9 @@ class _VerifyRecoveryOtpScreenState
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('A new 6-digit verification code was sent to $email.'),
+            content: const Text(
+              'A new 6-digit verification code request was accepted.',
+            ),
             backgroundColor: AppColors.primary,
           ),
         );
@@ -366,8 +368,8 @@ class _VerifyRecoveryOtpScreenState
                         TextButton(
                           onPressed:
                               (_resendCooldown > 0 || authState.isLoading)
-                                  ? null
-                                  : _resendCode,
+                              ? null
+                              : _resendCode,
                           child: Text(
                             _resendCooldown > 0
                                 ? 'Resend in ${_resendCooldown}s'

@@ -52,8 +52,7 @@ class _MyReportsScreenState extends ConsumerState<MyReportsScreen> {
           ? EmptyState(
               icon: Icons.lock_outline_rounded,
               title: 'Sign in to track your reports',
-              subtitle:
-                  'Your submitted lost and found reports and their verification status appear here.',
+              subtitle: 'Your submitted lost and found reports and their verification status appear here.',
               action: FilledButton(
                 onPressed: () => context.go('/login'),
                 child: const Text('Sign in'),
@@ -81,9 +80,8 @@ class _MyReportsScreenState extends ConsumerState<MyReportsScreen> {
                 ),
                 Expanded(
                   child: myItemsAsync.when(
-                    loading: () => const Center(
-                      child: CircularProgressIndicator(),
-                    ),
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
                     error: (error, _) => EmptyState(
                       icon: Icons.cloud_off_outlined,
                       title: 'Could not load your reports',
@@ -241,10 +239,7 @@ class _MyReportCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    item.adminRemarks!,
-                    style: theme.textTheme.bodyMedium,
-                  ),
+                  Text(item.adminRemarks!, style: theme.textTheme.bodyMedium),
                 ],
               ),
             ),

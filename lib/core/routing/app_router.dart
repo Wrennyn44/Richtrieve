@@ -29,6 +29,7 @@ import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/reset_password_screen.dart';
 import '../../features/auth/presentation/screens/verify_email_screen.dart';
 import '../../features/auth/presentation/screens/verify_recovery_otp_screen.dart';
+import '../../features/auth/presentation/state/auth_provider.dart';
 import '../../features/feed/presentation/screens/item_detail_screen.dart';
 import '../../features/feed/presentation/screens/my_reports_screen.dart';
 import '../../features/feed/presentation/screens/pending_screen.dart';
@@ -140,9 +141,40 @@ CustomTransitionPage<T> _fadeTransition<T>({
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
+  final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/login',
+    redirect: (context, state) {
+      final auth = ref.read(authProvider);
+      final location = state.uri.path;
+
+      final inRecoveryFlow =
+          auth.recoveryEmail != null ||
+          auth.recoveryVerified ||
+          auth.recoverySessionValid;
+      if (inRecoveryFlow) {
+        if (auth.recoveryVerified && auth.recoverySessionValid) {
+          if (location != '/reset-password') {
+            return '/reset-password';
+          }
+          return null;
+        }
+        if (location == '/forgot-password' ||
+            location == '/forgot-password/verify-otp' ||
+            location == '/reset-password') {
+          return null;
+        }
+        return '/forgot-password/verify-otp';
+      }
+
+      if (auth.pendingVerificationEmail != null &&
+          location != '/verify-email') {
+        final email = Uri.encodeComponent(auth.pendingVerificationEmail!);
+        return '/verify-email?email=$email';
+      }
+
+      return null;
+    },
     routes: [
       // ── Main Shell (bottom nav)
       StatefulShellRoute.indexedStack(
@@ -248,8 +280,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             name: 'admin-lost-verification',
             builder: (_, _) => _DeferredRouteWidget(
               loadLibrary: admin_lost_verification_screen.loadLibrary,
-              builder: (_) => admin_lost_verification_screen
-                  .AdminLostReportVerificationScreen(),
+              builder: (_) =>
+                  admin_lost_verification_screen.AdminLostReportVerificationScreen(),
             ),
           ),
           GoRoute(
@@ -395,4 +427,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  ref.listen(authProvider, (_, _) => router.refresh());
+  return router;
 });

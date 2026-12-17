@@ -894,15 +894,15 @@ class _SubmissionWizardScreenState
               borderRadius: BorderRadius.circular(16),
               borderSide: const BorderSide(color: AppColors.border),
             ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(
-                  color: AppColors.primary,
-                  width: 1.6,
-                ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(
+                color: AppColors.primary,
+                width: 1.6,
               ),
             ),
           ),
+        ),
         const SizedBox(height: 20),
         const Text(
           'Date Lost / Found',
@@ -968,7 +968,8 @@ class _SubmissionWizardScreenState
           maxLines: 2,
           maxLength: 500,
           decoration: InputDecoration(
-            hintText: 'Distinguishing marks, serial number, or handover notes...',
+            hintText:
+                'Distinguishing marks, serial number, or handover notes...',
             filled: true,
             fillColor: Colors.white,
             contentPadding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
@@ -1236,15 +1237,15 @@ class _SubmissionWizardScreenState
               borderRadius: BorderRadius.circular(16),
               borderSide: const BorderSide(color: AppColors.border),
             ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(
-                  color: AppColors.primary,
-                  width: 1.6,
-                ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(
+                color: AppColors.primary,
+                width: 1.6,
               ),
             ),
           ),
+        ),
         const SizedBox(height: 20),
         const Text(
           'Date Lost / Found',
@@ -1310,7 +1311,8 @@ class _SubmissionWizardScreenState
           maxLines: 2,
           maxLength: 500,
           decoration: InputDecoration(
-            hintText: 'Distinguishing marks, serial number, or handover notes...',
+            hintText:
+                'Distinguishing marks, serial number, or handover notes...',
             filled: true,
             fillColor: Colors.white,
             contentPadding: const EdgeInsets.fromLTRB(18, 14, 18, 10),

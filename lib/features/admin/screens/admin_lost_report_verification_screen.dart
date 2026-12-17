@@ -65,9 +65,11 @@ class _AdminLostReportVerificationScreenState
         }
 
         final filtered = lostRecords.where(_matches).toList()
-          ..sort((a, b) => _newestFirst
-              ? b.item.reportedAt.compareTo(a.item.reportedAt)
-              : a.item.reportedAt.compareTo(b.item.reportedAt));
+          ..sort(
+            (a, b) => _newestFirst
+                ? b.item.reportedAt.compareTo(a.item.reportedAt)
+                : a.item.reportedAt.compareTo(b.item.reportedAt),
+          );
 
         final pendingCount = lostRecords
             .where((r) => r.approvalStatus == 'pending')
@@ -80,8 +82,7 @@ class _AdminLostReportVerificationScreenState
             children: [
               AdminPageHeader(
                 title: 'Lost Item Report Verification',
-                subtitle:
-                    'Review, verify, approve, reject, or request revisions on submitted lost-item reports.',
+                subtitle: 'Review, verify, approve, reject, or request revisions on submitted lost-item reports.',
                 trailing: AdminStatusPill(status: '$pendingCount pending'),
               ),
               Wrap(
@@ -110,12 +111,12 @@ class _AdminLostReportVerificationScreenState
                   DropdownButton<String>(
                     value: _categoryFilter,
                     items: categories
-                        .map(
-                          (c) => DropdownMenuItem(value: c, child: Text(c)),
-                        )
+                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                         .toList(),
                     onChanged: (value) {
-                      if (value != null) setState(() => _categoryFilter = value);
+                      if (value != null) {
+                        setState(() => _categoryFilter = value);
+                      }
                     },
                   ),
                   DropdownButton<String>(
@@ -125,10 +126,7 @@ class _AdminLostReportVerificationScreenState
                         value: 'All dates',
                         child: Text('All dates'),
                       ),
-                      DropdownMenuItem(
-                        value: 'Today',
-                        child: Text('Today'),
-                      ),
+                      DropdownMenuItem(value: 'Today', child: Text('Today')),
                       DropdownMenuItem(
                         value: 'Last 7 days',
                         child: Text('Last 7 days'),
@@ -139,7 +137,9 @@ class _AdminLostReportVerificationScreenState
                       ),
                     ],
                     onChanged: (value) {
-                      if (value != null) setState(() => _dateFilter = value);
+                      if (value != null) {
+                        setState(() => _dateFilter = value);
+                      }
                     },
                   ),
                   OutlinedButton.icon(
@@ -194,13 +194,19 @@ class _AdminLostReportVerificationScreenState
         return false;
       }
     } else if (_dateFilter == 'Last 7 days') {
-      if (now.difference(reported).inDays > 7) return false;
+      if (now.difference(reported).inDays > 7) {
+        return false;
+      }
     } else if (_dateFilter == 'Last 30 days') {
-      if (now.difference(reported).inDays > 30) return false;
+      if (now.difference(reported).inDays > 30) {
+        return false;
+      }
     }
 
     final q = _query.trim().toLowerCase();
-    if (q.isEmpty) return true;
+    if (q.isEmpty) {
+      return true;
+    }
     return record.item.title.toLowerCase().contains(q) ||
         record.item.userName.toLowerCase().contains(q) ||
         record.reporterEmail.toLowerCase().contains(q) ||
@@ -216,10 +222,7 @@ class _AdminLostReportVerificationScreenState
 }
 
 class _LostReportCard extends StatelessWidget {
-  const _LostReportCard({
-    required this.record,
-    required this.onOpenDetails,
-  });
+  const _LostReportCard({required this.record, required this.onOpenDetails});
 
   final AdminItemRecord record;
   final VoidCallback onOpenDetails;
@@ -266,12 +269,18 @@ class _LostReportCard extends StatelessWidget {
                     spacing: 14,
                     runSpacing: 4,
                     children: [
-                      Text('Category: ${item.category}',
-                          style: theme.textTheme.bodySmall),
-                      Text('Reporter: ${item.userName}',
-                          style: theme.textTheme.bodySmall),
-                      Text('Location: ${item.locationName}',
-                          style: theme.textTheme.bodySmall),
+                      Text(
+                        'Category: ${item.category}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      Text(
+                        'Reporter: ${item.userName}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      Text(
+                        'Location: ${item.locationName}',
+                        style: theme.textTheme.bodySmall,
+                      ),
                       Text(
                         'Submitted: ${DateFormat.yMMMd().add_jm().format(item.reportedAt.toLocal())}',
                         style: theme.textTheme.bodySmall,
@@ -345,17 +354,18 @@ class _LostReportDetailDialogState
         .getItemModerationHistory(widget.record.item.id);
   }
 
-  Future<void> _executeAction(
-    String action, {
-    String? reason,
-  }) async {
-    if (_submitting) return;
+  Future<void> _executeAction(String action, {String? reason}) async {
+    if (_submitting) {
+      return;
+    }
     setState(() => _submitting = true);
     try {
       await ref
           .read(adminServiceProvider)
           .moderateLostReport(widget.record.item.id, action, reason: reason);
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -366,7 +376,9 @@ class _LostReportDetailDialogState
         ),
       );
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -648,8 +660,7 @@ class _LostReportDetailDialogState
                         : () => _promptReasonAndConfirm(
                             action: 'request_revision',
                             title: 'Request Revision',
-                            hint:
-                                'Explain what information is missing or needs correction...',
+                            hint: 'Explain what information is missing or needs correction...',
                             confirmLabel: 'Request Revision',
                           ),
                     icon: const Icon(Icons.edit_note_rounded),

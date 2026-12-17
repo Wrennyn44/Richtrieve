@@ -36,7 +36,10 @@ class AdminPageHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 headerText,
-                if (trailing != null) ...[const SizedBox(height: 14), trailing!],
+                if (trailing != null) ...[
+                  const SizedBox(height: 14),
+                  trailing!,
+                ],
               ],
             );
           }
