@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthResponse;
 
@@ -60,58 +61,52 @@ class RegistrationResult {
   });
 }
 
-class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository({SupabaseClient? client})
-    : _client = client ?? Supabase.instance.client;
+class FirebaseAuthRepository implements AuthRepository {
+  FirebaseAuthRepository({
+    fb.FirebaseAuth? firebaseAuth,
+    SupabaseClient? supabaseClient,
+  }) : _firebaseAuth = firebaseAuth ?? fb.FirebaseAuth.instance,
+       _supabase = supabaseClient ?? Supabase.instance.client;
 
-  final SupabaseClient _client;
+  final fb.FirebaseAuth _firebaseAuth;
+  final SupabaseClient _supabase;
 
-  String get _authRedirect =>
-      kIsWeb ? Uri.base.origin : 'io.supabase.flutter://login-callback/';
-
-  AppException _mapAuthError(AuthException error) {
-    final message = error.message.toLowerCase();
-    if (message.contains('invalid login credentials')) {
-      return const AppException('Invalid email/username or password.');
+  AppException _mapFirebaseAuthError(fb.FirebaseAuthException error) {
+    switch (error.code) {
+      case 'invalid-credential':
+      case 'wrong-password':
+      case 'user-not-found':
+        return const AppException('Invalid email/username or password.');
+      case 'email-already-in-use':
+        return const AppException('An account already exists with that email.');
+      case 'weak-password':
+        return const AppException('Password is too weak.');
+      case 'invalid-email':
+        return const AppException('Please enter a valid email address.');
+      case 'too-many-requests':
+        return const AppException(
+          'Too many requests. Please wait a moment before trying again.',
+        );
+      case 'user-disabled':
+        return const AppException(
+          'This account has been disabled. Please contact support.',
+        );
+      case 'popup-closed-by-user':
+      case 'cancelled-popup-request':
+        return const AppException('Google Sign-In was cancelled.');
+      case 'network-request-failed':
+        return const AppException(
+          'Network error. Check your internet connection and try again.',
+        );
+      default:
+        return AppException(error.message ?? 'Authentication failed.');
     }
-    if (message.contains('already registered') ||
-        message.contains('already been registered')) {
-      return const AppException('An account already exists with that email.');
-    }
-    if (message.contains('password should be at least') ||
-        message.contains('weak password')) {
-      return const AppException('Password must be at least 6 characters.');
-    }
-    if (message.contains('otp_expired') || message.contains('expired')) {
-      return const AppException(
-        'This verification code has expired. Please request a new code.',
-      );
-    }
-    if (message.contains('invalid') &&
-        (message.contains('otp') || message.contains('token'))) {
-      return const AppException(
-        'Invalid verification code. Please check the 6-digit code and try again.',
-      );
-    }
-    if (message.contains('rate limit') ||
-        message.contains('too many requests') ||
-        message.contains('over_email_send_rate_limit')) {
-      return const AppException(
-        'Too many requests. Please wait a moment before trying again.',
-      );
-    }
-    if (message.contains('email')) {
-      return const AppException(
-        'Please check the email address and try again.',
-      );
-    }
-    return AppException(error.message);
   }
 
   Future<String> _resolveEmail(String identifier) async {
     final value = identifier.trim();
     if (value.contains('@')) return value;
-    final email = await _client.rpc(
+    final email = await _supabase.rpc(
       'resolve_username_email',
       params: {'p_username': value},
     );
@@ -119,58 +114,59 @@ class SupabaseAuthRepository implements AuthRepository {
     throw AppException('No account found for username "$value".');
   }
 
-  Future<AuthResponse> _responseForSession(Session? session) async {
-    final authUser = session?.user;
-    if (session == null || authUser == null) {
-      throw const AppException('Authentication did not return a session.');
-    }
-    return AuthResponse(
-      token: session.accessToken,
-      user: await _profileForUser(authUser),
-    );
-  }
-
-  UserModel _fallbackUserFromAuthUser(User authUser) {
-    final metadata = authUser.userMetadata ?? const <String, dynamic>{};
-    final rawName = metadata['name'] as String?;
+  UserModel _fallbackUserFromFirebase(fb.User fbUser) {
+    final displayName = fbUser.displayName?.trim();
     return UserModel(
-      id: authUser.id,
-      name: (rawName != null && rawName.trim().isNotEmpty)
-          ? rawName.trim()
-          : (authUser.email?.split('@').first ?? 'Campus Student'),
-      email: authUser.email ?? '',
-      username: metadata['username'] as String?,
-      studentId: metadata['student_id'] as String?,
-      avatarUrl: metadata['avatar_url'] as String?,
-      role: (metadata['role'] as String?) ?? 'reporter',
-      accountStatus: (metadata['account_status'] as String?) ?? 'Active',
+      id: fbUser.uid,
+      name: (displayName != null && displayName.isNotEmpty)
+          ? displayName
+          : (fbUser.email?.split('@').first ?? 'Campus Student'),
+      email: fbUser.email ?? '',
+      avatarUrl: fbUser.photoURL,
     );
   }
 
-  Future<UserModel> _profileForUser(User authUser) async {
-    final profile = await _client
-        .from('profiles')
-        .select()
-        .eq('id', authUser.id)
-        .maybeSingle();
-    if (profile == null) {
+  Future<UserModel> _syncAndFetchProfile(
+    fb.User fbUser, {
+    String? name,
+    String? username,
+    String? studentId,
+  }) async {
+    // Ensure fresh Firebase ID token is available for Supabase Third-Party Auth.
+    await fbUser.getIdToken(true);
+
+    final row = await _supabase.rpc(
+      'sync_firebase_profile',
+      params: {
+        'p_name': name ?? fbUser.displayName,
+        'p_email': fbUser.email,
+        'p_username': username,
+        'p_student_id': studentId,
+        'p_avatar_url': fbUser.photoURL,
+      },
+    );
+
+    if (row is! Map<String, dynamic>) {
       throw const AppException(
         'Your account profile is not available. Please contact support.',
       );
     }
+
     return UserModel(
-      id: authUser.id,
-      name: (profile['name'] as String?)?.trim().isNotEmpty == true
-          ? (profile['name'] as String).trim()
-          : (authUser.email?.split('@').first ?? 'Campus Student'),
-      email: authUser.email ?? profile['email'] as String? ?? '',
-      username: profile['username'] as String?,
-      studentId: profile['student_id'] as String?,
-      avatarUrl: profile['avatar_url'] as String?,
-      itemsReportedCount: profile['items_reported_count'] as int? ?? 0,
-      itemsFoundCount: profile['items_found_count'] as int? ?? 0,
-      role: (profile['role'] as String?) ?? 'reporter',
-      accountStatus: (profile['account_status'] as String?) ?? 'Active',
+      id: (row['id'] as String?) ?? fbUser.uid,
+      name: (row['name'] as String?)?.trim().isNotEmpty == true
+          ? (row['name'] as String).trim()
+          : (fbUser.displayName?.trim().isNotEmpty == true
+                ? fbUser.displayName!.trim()
+                : (fbUser.email?.split('@').first ?? 'Campus Student')),
+      email: fbUser.email ?? (row['email'] as String?) ?? '',
+      username: row['username'] as String?,
+      studentId: row['student_id'] as String?,
+      avatarUrl: (row['avatar_url'] as String?) ?? fbUser.photoURL,
+      itemsReportedCount: row['items_reported_count'] as int? ?? 0,
+      itemsFoundCount: row['items_found_count'] as int? ?? 0,
+      role: (row['role'] as String?) ?? 'reporter',
+      accountStatus: (row['account_status'] as String?) ?? 'Active',
     );
   }
 
@@ -181,13 +177,27 @@ class SupabaseAuthRepository implements AuthRepository {
   }) async {
     try {
       final email = await _resolveEmail(identifier);
-      final response = await _client.auth.signInWithPassword(
+      final credential = await _firebaseAuth.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
-      return await _responseForSession(response.session);
-    } on AuthException catch (error) {
-      throw _mapAuthError(error);
+      final fbUser = credential.user;
+      if (fbUser == null) {
+        throw const AppException('Authentication did not return a user.');
+      }
+      await fbUser.reload();
+      final refreshedUser = _firebaseAuth.currentUser ?? fbUser;
+      if (!refreshedUser.emailVerified) {
+        await _firebaseAuth.signOut();
+        throw const AppException(
+          'Please verify your email address before signing in.',
+        );
+      }
+      final token = await refreshedUser.getIdToken() ?? '';
+      final profile = await _syncAndFetchProfile(refreshedUser);
+      return AuthResponse(token: token, user: profile);
+    } on fb.FirebaseAuthException catch (error) {
+      throw _mapFirebaseAuthError(error);
     }
   }
 
@@ -200,64 +210,81 @@ class SupabaseAuthRepository implements AuthRepository {
     String? studentId,
   }) async {
     try {
-      final response = await _client.auth.signUp(
+      final credential = await _firebaseAuth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
-        emailRedirectTo: _authRedirect,
-        data: {
-          'name': name.trim(),
-          if (username?.trim().isNotEmpty == true) 'username': username!.trim(),
-          if (studentId?.trim().isNotEmpty == true)
-            'student_id': studentId!.trim(),
-        },
       );
-      if (response.session == null) {
-        return const RegistrationResult(requireEmailVerification: true);
+      final fbUser = credential.user;
+      if (fbUser == null) {
+        throw const AppException('Registration did not return a user.');
       }
+
+      if (name.trim().isNotEmpty) {
+        await fbUser.updateDisplayName(name.trim());
+      }
+      await fbUser.sendEmailVerification();
+
+      var profileSyncPending = false;
+      try {
+        await _syncAndFetchProfile(
+          fbUser,
+          name: name.trim(),
+          username: username,
+          studentId: studentId,
+        );
+      } catch (_) {
+        profileSyncPending = true;
+      }
+
       return RegistrationResult(
-        session: await _responseForSession(response.session),
+        requireEmailVerification: true,
+        profileSyncPending: profileSyncPending,
       );
-    } on AuthException catch (error) {
-      throw _mapAuthError(error);
+    } on fb.FirebaseAuthException catch (error) {
+      throw _mapFirebaseAuthError(error);
     }
   }
 
   @override
   Future<void> signInWithGoogle() async {
     try {
-      final launched = await _client.auth.signInWithOAuth(
-        OAuthProvider.google,
-        redirectTo: _authRedirect,
-      );
-      if (!launched) {
-        throw const AppException(
-          'Google Sign-In was cancelled or could not start.',
-        );
+      final provider = fb.GoogleAuthProvider();
+      if (kIsWeb) {
+        await _firebaseAuth.signInWithPopup(provider);
+      } else {
+        await _firebaseAuth.signInWithProvider(provider);
       }
-    } on AuthException catch (error) {
-      throw _mapAuthError(error);
+    } on fb.FirebaseAuthException catch (error) {
+      throw _mapFirebaseAuthError(error);
     }
   }
 
   @override
   Future<AuthResponse> verifyEmail({required String email}) async {
-    final user = _client.auth.currentUser;
-    if (user == null) {
+    final current = _firebaseAuth.currentUser;
+    if (current == null) {
       throw const AppException(
-        'Open the verification link in your email, then return to this app.',
+        'Sign in or open the verification link sent to your email first.',
       );
     }
-    if (user.email?.trim().toLowerCase() != email.trim().toLowerCase()) {
+    await current.reload();
+    final refreshed = _firebaseAuth.currentUser;
+    if (refreshed == null) {
+      throw const AppException('Session expired. Please sign in again.');
+    }
+    if (refreshed.email?.trim().toLowerCase() != email.trim().toLowerCase()) {
       throw const AppException(
         'The signed-in account does not match this email.',
       );
     }
-    if (user.emailConfirmedAt == null) {
+    if (!refreshed.emailVerified) {
       throw const AppException(
         'Email is not verified yet. Open the link in your inbox and try again.',
       );
     }
-    return _responseForSession(_client.auth.currentSession);
+    final token = await refreshed.getIdToken(true) ?? '';
+    final profile = await _syncAndFetchProfile(refreshed);
+    return AuthResponse(token: token, user: profile);
   }
 
   @override
@@ -265,40 +292,30 @@ class SupabaseAuthRepository implements AuthRepository {
     required String email,
     required String token,
   }) async {
-    try {
-      final response = await _client.auth.verifyOTP(
-        email: email.trim(),
-        token: token.trim(),
-        type: OtpType.signup,
-      );
-      return await _responseForSession(
-        response.session ?? _client.auth.currentSession,
-      );
-    } on AuthException catch (error) {
-      throw _mapAuthError(error);
-    }
+    return verifyEmail(email: email);
   }
 
   @override
   Future<void> resendVerificationEmail({required String email}) async {
     try {
-      await _client.auth.resend(
-        type: OtpType.signup,
-        email: email.trim(),
-        emailRedirectTo: _authRedirect,
-      );
-    } on AuthException catch (error) {
-      throw _mapAuthError(error);
+      final user = _firebaseAuth.currentUser;
+      if (user == null) {
+        throw const AppException(
+          'Sign in with your email and password to resend the verification link.',
+        );
+      }
+      await user.sendEmailVerification();
+    } on fb.FirebaseAuthException catch (error) {
+      throw _mapFirebaseAuthError(error);
     }
   }
 
   @override
   Future<void> sendPasswordResetEmail({required String email}) async {
     try {
-      // Uses Supabase's Recovery OTP template ({{ .Token }}) without a reset link.
-      await _client.auth.resetPasswordForEmail(email.trim());
-    } on AuthException catch (error) {
-      throw _mapAuthError(error);
+      await _firebaseAuth.sendPasswordResetEmail(email: email.trim());
+    } on fb.FirebaseAuthException catch (error) {
+      throw _mapFirebaseAuthError(error);
     }
   }
 
@@ -307,81 +324,68 @@ class SupabaseAuthRepository implements AuthRepository {
     required String email,
     required String token,
   }) async {
-    try {
-      final response = await _client.auth.verifyOTP(
-        email: email.trim(),
-        token: token.trim(),
-        type: OtpType.recovery,
-      );
-      if (response.session == null && _client.auth.currentSession == null) {
-        throw const AppException(
-          'Unable to verify the code. Please request a new verification code.',
-        );
-      }
-    } on AuthException catch (error) {
-      throw _mapAuthError(error);
-    }
+    throw const AppException(
+      'Firebase password recovery uses a link sent to your email, not a '
+      '6-digit code.',
+    );
   }
 
   @override
   Future<void> updatePassword({required String password}) async {
     try {
-      if (_client.auth.currentSession == null) {
-        throw const AppException(
-          'Verify your 6-digit recovery code before choosing a new password.',
-        );
+      final user = _firebaseAuth.currentUser;
+      if (user == null) {
+        throw const AppException('Sign in before updating your password.');
       }
-      await _client.auth.updateUser(UserAttributes(password: password));
-    } on AuthException catch (error) {
-      throw _mapAuthError(error);
+      await user.updatePassword(password);
+    } on fb.FirebaseAuthException catch (error) {
+      throw _mapFirebaseAuthError(error);
     }
   }
 
   @override
   Future<void> syncUserProfile(UserModel user) async {
-    await _client
-        .from('profiles')
-        .update({
-          'name': user.name,
-          'email': user.email,
-          'username': user.username,
-          'student_id': user.studentId,
-          'avatar_url': user.avatarUrl,
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        })
-        .eq('id', user.id);
+    final fbUser = _firebaseAuth.currentUser;
+    if (fbUser == null) return;
+    await _syncAndFetchProfile(
+      fbUser,
+      name: user.name,
+      username: user.username,
+      studentId: user.studentId,
+    );
   }
 
   @override
   Future<UserModel?> getCurrentUser() async {
-    final user = _client.auth.currentUser;
-    if (user == null) return null;
+    final fbUser = _firebaseAuth.currentUser;
+    if (fbUser == null || !fbUser.emailVerified) return null;
     try {
-      return await _profileForUser(user).timeout(const Duration(seconds: 8));
+      return await _syncAndFetchProfile(fbUser)
+          .timeout(const Duration(seconds: 8));
     } catch (_) {
-      return _fallbackUserFromAuthUser(user);
+      return _fallbackUserFromFirebase(fbUser);
     }
   }
 
   @override
   Stream<UserModel?> authStateChanges() {
-    return _client.auth.onAuthStateChange.asyncExpand((state) async* {
-      final user = state.session?.user;
-      if (user == null) {
+    return _firebaseAuth.authStateChanges().asyncExpand((fbUser) async* {
+      if (fbUser == null || !fbUser.emailVerified) {
         yield null;
         return;
       }
-      yield _fallbackUserFromAuthUser(user);
+      yield _fallbackUserFromFirebase(fbUser);
       try {
-        yield await _profileForUser(user).timeout(const Duration(seconds: 8));
+        yield await _syncAndFetchProfile(fbUser)
+            .timeout(const Duration(seconds: 8));
       } catch (_) {
-        // Keep the session-derived user if profile fetch fails or times out.
+        // Keep the Firebase-derived user if Supabase profile sync fails.
       }
     });
   }
 
   @override
-  Future<void> logout() => _client.auth.signOut();
+  Future<void> logout() => _firebaseAuth.signOut();
 }
 
 class FakeAuthRepository implements AuthRepository {
@@ -444,7 +448,7 @@ class FakeAuthRepository implements AuthRepository {
     required String email,
     required String token,
   }) async {
-    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     return AuthResponse(
       token: 'fake_verified_jwt_token',
       user: UserModel(

@@ -9,7 +9,7 @@ import '../../../../shared/models/user_model.dart';
 import '../../data/repositories/auth_repository.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  return SupabaseAuthRepository();
+  return FirebaseAuthRepository();
 });
 
 class AuthState {
@@ -238,8 +238,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         recoveryEmail: cleanEmail,
         recoveryVerified: false,
         infoMessage:
-            'If an account exists for this email, a 6-digit verification '
-            'code has been sent.',
+            'If an account exists for this email, a password reset link '
+            'has been sent.',
       );
       return true;
     } catch (e) {
@@ -253,35 +253,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
           infoMessage: state.infoMessage,
         );
       }
-    }
-  }
-
-  Future<bool> verifyPasswordResetOtp({
-    required String email,
-    required String token,
-  }) async {
-    if (state.isLoading) return false;
-    final cleanEmail = email.trim();
-    state = state.copyWith(isLoading: true, error: null, infoMessage: null);
-    try {
-      await _repository.verifyPasswordResetOtp(
-        email: cleanEmail,
-        token: token.trim(),
-      );
-      state = state.copyWith(
-        isLoading: false,
-        recoveryVerified: true,
-        recoveryEmail: cleanEmail,
-        infoMessage: 'Code verified. Choose a new password.',
-      );
-      return true;
-    } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        recoveryVerified: false,
-        error: _formatError(e),
-      );
-      return false;
     }
   }
 
@@ -320,8 +291,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
               : 'Your account was created successfully.',
         );
       } else {
+        await _saveUserMeta(
+          email: email,
+          username: username,
+          studentId: studentId,
+        );
+        await _setProfileSyncPending(email, result.profileSyncPending);
         state = state.copyWith(
           isLoading: false,
+          profileSyncPending: result.profileSyncPending,
           infoMessage:
               'Account created! Open the verification link sent to your email.',
         );
@@ -398,34 +376,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<bool> verifyEmailOtp({
-    required String email,
-    required String token,
-  }) async {
-    if (state.isLoading) return false;
-    state = state.copyWith(isLoading: true, error: null, infoMessage: null);
-    try {
-      final response = await _repository.verifyEmailOtp(
-        email: email.trim(),
-        token: token.trim(),
-      );
-      final user = await _hydrateUserMeta(response.user);
-      state = state.copyWith(isLoading: false, user: user);
-      return true;
-    } catch (e) {
-      state = state.copyWith(isLoading: false, error: _formatError(e));
-      return false;
-    } finally {
-      if (state.isLoading) {
-        state = state.copyWith(
-          isLoading: false,
-          error: state.error,
-          infoMessage: state.infoMessage,
-        );
-      }
-    }
-  }
-
   Future<bool> resendVerificationEmail({required String email}) async {
     if (state.isLoading) return false;
     state = state.copyWith(isLoading: true, error: null, infoMessage: null);
@@ -447,6 +397,26 @@ class AuthNotifier extends StateNotifier<AuthState> {
           infoMessage: state.infoMessage,
         );
       }
+    }
+  }
+
+  Future<bool> verifyPasswordResetOtp({
+    required String email,
+    required String token,
+  }) async {
+    if (state.isLoading) return false;
+    state = state.copyWith(isLoading: true, error: null, infoMessage: null);
+    try {
+      await _repository.verifyPasswordResetOtp(email: email, token: token);
+      state = state.copyWith(
+        isLoading: false,
+        recoveryVerified: true,
+        recoveryEmail: email,
+      );
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: _formatError(e));
+      return false;
     }
   }
 

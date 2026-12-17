@@ -8,6 +8,7 @@ import '../../../../shared/widgets/buttons/press_scale.dart';
 import '../../../../shared/widgets/primary_button.dart';
 import '../state/auth_provider.dart';
 import '../widgets/auth_text_field.dart';
+import '../widgets/forgot_password_otp_dialog.dart';
 import '../widgets/social_login_button.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -74,10 +75,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _onPasswordReset() {
     final identifier = _identifierController.text.trim();
-    final query = Validators.validateEmail(identifier) == null
-        ? '?email=${Uri.encodeComponent(identifier)}'
+    final initialEmail = Validators.validateEmail(identifier) == null
+        ? identifier
         : '';
-    context.push('/forgot-password$query');
+    showForgotPasswordOtpDialog(context, initialEmail: initialEmail);
   }
 
   void _showError(String message) {

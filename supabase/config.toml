@@ -1,5 +1,9 @@
 project_id = "uyxcfwtdwrkjrasrhxqc"
 
+[auth.email.template.confirmation]
+subject = "Verify Your Richtrieve Email Code"
+content_path = "./supabase/templates/confirm_signup.html"
+
 [auth.email.template.recovery]
 subject = "Your Richtrieve Password Recovery Code"
 content_path = "./supabase/templates/recovery.html"

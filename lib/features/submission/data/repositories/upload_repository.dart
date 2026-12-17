@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -39,7 +40,7 @@ class SupabaseUploadRepository implements UploadRepository {
     required Uint8List? bytes,
     required String fileName,
   }) async {
-    if (_client.auth.currentUser == null) {
+    if (fb.FirebaseAuth.instance.currentUser == null) {
       throw StateError('Sign in before uploading report images.');
     }
     final data = bytes ?? await XFile(filePath).readAsBytes();
@@ -80,7 +81,7 @@ class SupabaseUploadRepository implements UploadRepository {
 
   @override
   Future<void> submitItem(Map<String, dynamic> record) async {
-    if (_client.auth.currentUser == null) {
+    if (fb.FirebaseAuth.instance.currentUser == null) {
       throw StateError('Sign in before submitting a report.');
     }
     final latitude = record['latitude'];
@@ -124,7 +125,7 @@ class SupabaseUploadRepository implements UploadRepository {
 
   @override
   Future<void> resubmitItem(String itemId, Map<String, dynamic> record) async {
-    if (_client.auth.currentUser == null) {
+    if (fb.FirebaseAuth.instance.currentUser == null) {
       throw StateError('Sign in before resubmitting a report.');
     }
     final latitude = record['latitude'];

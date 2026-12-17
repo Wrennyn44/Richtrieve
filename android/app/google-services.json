@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "307111588221",
+    "firebase_url": "https://richtrieve-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "richtrieve",
+    "storage_bucket": "richtrieve.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:307111588221:android:c2f767ea19c8dba0935c14",
+        "android_client_info": {
+          "package_name": "com.richtrieve.my_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "307111588221-a53j3hec2l3t6k2nsdovi17mk9dfhapb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.richtrieve.my_app",
+            "certificate_hash": "12fa94f94c8e5c2a1f2a04006b7cf1e4f71df87d"
+          }
+        },
+        {
+          "client_id": "307111588221-pddb1jn9sv8u1b6o3t268st3vai3pv5e.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC7ZYW8gyDmiZ5gSsylBGPx6ZjZL29x_6M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "307111588221-6mu7cq5kcbshgue4fkq2ol5ab6ac8c44.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
