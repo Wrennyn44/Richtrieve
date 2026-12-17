@@ -19,6 +19,14 @@ abstract interface class AdminService {
 
   Future<void> setClaimStatus(String claimId, String status);
 
+  Future<void> moderateLostReport(
+    String itemId,
+    String action, {
+    String? reason,
+  });
+
+  Future<List<Map<String, dynamic>>> getItemModerationHistory(String itemId);
+
   Future<void> approveMapReport(String itemId);
 
   Future<void> rejectMapReport(String itemId, {String? reason});
@@ -130,6 +138,26 @@ class SupabaseAdminService implements AdminService {
   }
 
   @override
+  Future<void> moderateLostReport(
+    String itemId,
+    String action, {
+    String? reason,
+  }) => _moderateMapReport(itemId, action, reason: reason);
+
+  @override
+  Future<List<Map<String, dynamic>>> getItemModerationHistory(
+    String itemId,
+  ) async {
+    _requireAdminUserId();
+    final rows = await _client
+        .from('moderation_events')
+        .select('id, action, reason, changes, created_at, actor_uid')
+        .eq('item_id', itemId)
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  @override
   Future<void> approveMapReport(String itemId) =>
       _moderateMapReport(itemId, 'approve');
 
@@ -219,6 +247,18 @@ class EmptyAdminService implements AdminService {
 
   @override
   Future<void> setClaimStatus(String claimId, String status) => _unavailable();
+
+  @override
+  Future<void> moderateLostReport(
+    String itemId,
+    String action, {
+    String? reason,
+  }) => _unavailable();
+
+  @override
+  Future<List<Map<String, dynamic>>> getItemModerationHistory(
+    String itemId,
+  ) async => const [];
 
   @override
   Future<void> approveMapReport(String itemId) => _unavailable();

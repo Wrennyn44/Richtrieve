@@ -54,6 +54,9 @@ class SubmissionNotifier extends StateNotifier<SubmissionState> {
     String? studentIdFileName,
     double? latitude,
     double? longitude,
+    DateTime? dateLost,
+    String additionalDetails = '',
+    String? existingItemId,
   }) async {
     if (state.isSubmitting) return;
     state = const SubmissionState(isSubmitting: true);
@@ -82,14 +85,16 @@ class SubmissionNotifier extends StateNotifier<SubmissionState> {
         studentIdKey = uploaded.key;
       }
 
-      await _uploadRepository.submitItem({
+      final payload = <String, dynamic>{
         'title': title,
         'description': description,
+        'additional_details': additionalDetails,
         'category': category,
         'is_lost': isLost,
         'location': location,
         'latitude': latitude,
         'longitude': longitude,
+        if (dateLost != null) 'date_lost': dateLost.toUtc().toIso8601String(),
         'status': 'pending',
         'full_name': fullName,
         'gmail_address': gmailAddress,
@@ -99,7 +104,13 @@ class SubmissionNotifier extends StateNotifier<SubmissionState> {
         'student_id_image_key': ?studentIdKey,
         'image_url': ?itemImageUrl,
         'image_key': ?itemImageKey,
-      });
+      };
+
+      if (existingItemId != null) {
+        await _uploadRepository.resubmitItem(existingItemId, payload);
+      } else {
+        await _uploadRepository.submitItem(payload);
+      }
       state = state.copyWith(isSubmitting: false, isSuccess: true);
     } catch (e) {
       state = state.copyWith(isSubmitting: false, error: e.toString());

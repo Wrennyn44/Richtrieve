@@ -9,6 +9,8 @@ abstract class ItemRepository {
     String? query,
   });
 
+  Stream<List<ItemModel>> watchUserItems(String userId);
+
   Future<List<ItemModel>> getItems({
     ItemType? type,
     String? category,
@@ -82,6 +84,17 @@ class SupabaseItemRepository implements ItemRepository {
   }
 
   @override
+  Stream<List<ItemModel>> watchUserItems(String userId) {
+    return _client
+        .from('items')
+        .stream(primaryKey: ['id'])
+        .eq('user_id', userId)
+        .order('reported_at', ascending: false)
+        .limit(100)
+        .map((rows) => _sortNewestFirst(rows.map(ItemModel.fromJson).toList()));
+  }
+
+  @override
   Future<List<ItemModel>> getItems({
     ItemType? type,
     String? category,
@@ -135,6 +148,13 @@ class FakeItemRepository implements ItemRepository {
     String? query,
   }) async* {
     yield await getItems(type: type, category: category, query: query);
+  }
+
+  @override
+  Stream<List<ItemModel>> watchUserItems(String userId) async* {
+    yield _sortNewestFirst(
+      _items.where((item) => item.userId == userId).toList(),
+    );
   }
 
   @override

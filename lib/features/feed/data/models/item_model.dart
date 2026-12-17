@@ -16,6 +16,12 @@ class ItemModel {
   final String userName;
   final bool isResolved;
   final String approvalStatus;
+  final DateTime? dateLost;
+  final String additionalDetails;
+  final String? adminRemarks;
+  final String? reviewedBy;
+  final DateTime? reviewedAt;
+  final DateTime? updatedAt;
 
   const ItemModel({
     required this.id,
@@ -33,7 +39,25 @@ class ItemModel {
     this.userName = 'Community Member',
     this.isResolved = false,
     this.approvalStatus = 'pending',
+    this.dateLost,
+    this.additionalDetails = '',
+    this.adminRemarks,
+    this.reviewedBy,
+    this.reviewedAt,
+    this.updatedAt,
   });
+
+  String get approvalStatusLabel => switch (approvalStatus) {
+    'pending' => 'Pending Verification',
+    'under_review' => 'Under Review',
+    'approved' => 'Approved',
+    'rejected' => 'Rejected',
+    'needs_revision' => 'Needs Revision',
+    'removed' => 'Removed',
+    _ => approvalStatus,
+  };
+
+  bool get needsRevision => approvalStatus == 'needs_revision';
 
   factory ItemModel.fromJson(Map<String, dynamic> json) {
     final rawType = json['type'] as String?;
@@ -76,6 +100,25 @@ class ItemModel {
           json['approvalStatus'] as String? ??
           json['approval_status'] as String? ??
           'pending',
+      dateLost: _parseNullableDateTime(json['dateLost'] ?? json['date_lost']),
+      additionalDetails:
+          json['additionalDetails'] as String? ??
+          json['additional_details'] as String? ??
+          '',
+      adminRemarks:
+          json['adminRemarks'] as String? ??
+          json['admin_remarks'] as String? ??
+          json['moderation_reason'] as String?,
+      reviewedBy:
+          json['reviewedBy'] as String? ??
+          json['reviewed_by'] as String? ??
+          json['moderated_by'] as String?,
+      reviewedAt: _parseNullableDateTime(
+        json['reviewedAt'] ?? json['reviewed_at'] ?? json['moderated_at'],
+      ),
+      updatedAt: _parseNullableDateTime(
+        json['updatedAt'] ?? json['updated_at'],
+      ),
     );
   }
 
@@ -86,6 +129,16 @@ class ItemModel {
       return DateTime.tryParse(value) ?? DateTime.now();
     }
     return DateTime.now();
+  }
+
+  static DateTime? _parseNullableDateTime(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+    if (value is String && value.isNotEmpty) {
+      return DateTime.tryParse(value);
+    }
+    return null;
   }
 
   Map<String, dynamic> toJson() {
@@ -105,6 +158,12 @@ class ItemModel {
       'userName': userName,
       'isResolved': isResolved,
       'approvalStatus': approvalStatus,
+      'dateLost': dateLost?.toIso8601String(),
+      'additionalDetails': additionalDetails,
+      'adminRemarks': adminRemarks,
+      'reviewedBy': reviewedBy,
+      'reviewedAt': reviewedAt?.toIso8601String(),
+      'updatedAt': updatedAt?.toIso8601String(),
     };
   }
 }

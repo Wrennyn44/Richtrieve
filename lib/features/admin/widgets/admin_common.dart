@@ -20,21 +20,37 @@ class AdminPageHeader extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 22),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompact = constraints.maxWidth < 560;
+          final headerText = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.headlineSmall),
+              const SizedBox(height: 5),
+              Text(subtitle, style: theme.textTheme.bodyMedium),
+            ],
+          );
+          if (isCompact) {
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: theme.textTheme.headlineSmall),
-                const SizedBox(height: 5),
-                Text(subtitle, style: theme.textTheme.bodyMedium),
+                headerText,
+                if (trailing != null) ...[const SizedBox(height: 14), trailing!],
               ],
-            ),
-          ),
-          if (trailing != null) ...[const SizedBox(width: 16), trailing!],
-        ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: headerText),
+              if (trailing != null) ...[
+                const SizedBox(width: 16),
+                Flexible(child: trailing!),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

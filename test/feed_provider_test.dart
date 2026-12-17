@@ -90,6 +90,10 @@ class _StreamingItemRepository implements ItemRepository {
   }) => _itemsController.stream;
 
   @override
+  Stream<List<ItemModel>> watchUserItems(String userId) =>
+      _itemsController.stream;
+
+  @override
   Future<List<ItemModel>> getItems({
     ItemType? type,
     String? category,

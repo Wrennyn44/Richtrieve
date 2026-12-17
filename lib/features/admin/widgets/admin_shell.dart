@@ -20,6 +20,11 @@ class AdminShell extends ConsumerWidget {
     _AdminEntry('Users', '/admin/users', Icons.people_outline_rounded),
     _AdminEntry('Items', '/admin/items', Icons.inventory_2_outlined),
     _AdminEntry(
+      'Lost Item Verification',
+      '/admin/lost-verification',
+      Icons.rule_folder_outlined,
+    ),
+    _AdminEntry(
       'Ownership verification',
       '/admin/verification',
       Icons.verified_user_outlined,

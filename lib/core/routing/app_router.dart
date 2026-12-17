@@ -9,6 +9,8 @@ import '../../features/admin/screens/admin_dashboard_screen.dart'
     deferred as admin_dashboard_screen;
 import '../../features/admin/screens/admin_items_screen.dart'
     deferred as admin_items_screen;
+import '../../features/admin/screens/admin_lost_report_verification_screen.dart'
+    deferred as admin_lost_verification_screen;
 import '../../features/admin/screens/admin_map_verification_screen.dart'
     deferred as admin_map_verification_screen;
 import '../../features/admin/screens/admin_profile_screen.dart'
@@ -28,6 +30,7 @@ import '../../features/auth/presentation/screens/reset_password_screen.dart';
 import '../../features/auth/presentation/screens/verify_email_screen.dart';
 import '../../features/auth/presentation/screens/verify_recovery_otp_screen.dart';
 import '../../features/feed/presentation/screens/item_detail_screen.dart';
+import '../../features/feed/presentation/screens/my_reports_screen.dart';
 import '../../features/feed/presentation/screens/pending_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/map/presentation/screens/map_screen.dart'
@@ -241,6 +244,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: '/admin/lost-verification',
+            name: 'admin-lost-verification',
+            builder: (_, _) => _DeferredRouteWidget(
+              loadLibrary: admin_lost_verification_screen.loadLibrary,
+              builder: (_) => admin_lost_verification_screen
+                  .AdminLostReportVerificationScreen(),
+            ),
+          ),
+          GoRoute(
             path: '/admin/verification',
             name: 'admin-verification',
             builder: (_, _) => _DeferredRouteWidget(
@@ -298,6 +310,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             child: ItemDetailScreen(itemId: itemId),
           );
         },
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/my-reports',
+        name: 'my-reports',
+        pageBuilder: (context, state) => _slideTransition(
+          context: context,
+          state: state,
+          child: const MyReportsScreen(),
+        ),
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,

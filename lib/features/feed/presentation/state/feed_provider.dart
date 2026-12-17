@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../auth/presentation/state/auth_provider.dart';
 import '../../data/models/item_model.dart';
 import '../../data/repositories/item_repository.dart';
 
@@ -40,4 +41,12 @@ final pendingItemsProvider = Provider<AsyncValue<List<ItemModel>>>((ref) {
   return ref
       .watch(allItemsStreamProvider)
       .whenData((items) => items.where((item) => !item.isResolved).toList());
+});
+
+final myItemsStreamProvider = StreamProvider<List<ItemModel>>((ref) {
+  final userId = ref.watch(authProvider.select((s) => s.user?.id));
+  if (userId == null || userId.isEmpty) {
+    return Stream.value(const []);
+  }
+  return ref.watch(itemRepositoryProvider).watchUserItems(userId);
 });

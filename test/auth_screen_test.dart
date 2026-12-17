@@ -91,11 +91,52 @@ void main() {
     await tester.enterText(fields.at(1), 'Doe');
     await tester.enterText(fields.at(2), '12345');
     await tester.enterText(fields.at(3), 'jane@richwell.edu.ph');
-    await tester.enterText(fields.at(4), 'jane_doe');
-    await tester.enterText(fields.at(5), 'password123');
+    await tester.enterText(fields.at(4), 'different@richwell.edu.ph');
+    await tester.enterText(fields.at(5), 'jane_doe');
     await tester.enterText(fields.at(6), 'password123');
+    await tester.enterText(fields.at(7), 'password123');
 
+    expect(find.text('One symbol (!@#\$%^&*)'), findsOneWidget);
+    expect(find.text('Email addresses do not match'), findsOneWidget);
+    expect(find.text('Fair'), findsOneWidget);
+    expect(find.text('Password requirements met'), findsNothing);
     final createButton = find.text('Create Account');
+    final submitInkWell = find
+        .ancestor(of: createButton, matching: find.byType(InkWell))
+        .first;
+    expect(tester.widget<InkWell>(submitInkWell).onTap, isNull);
+    expect(repository.registrationCount, 0);
+
+    await tester.enterText(fields.at(4), 'jane@richwell.edu.ph');
+    await tester.enterText(fields.at(6), 'Password1!');
+    await tester.enterText(fields.at(7), 'still-not-matching');
+    expect(find.text('Passwords do not match'), findsOneWidget);
+    expect(tester.widget<InkWell>(submitInkWell).onTap, isNull);
+    expect(repository.registrationCount, 0);
+
+    await tester.enterText(fields.at(7), 'Password1!');
+    await tester.pumpAndSettle();
+    expect(find.text('Strong'), findsOneWidget);
+    expect(find.text('Password requirements met'), findsOneWidget);
+    expect(
+      List.generate(
+        fields.evaluate().length,
+        (index) =>
+            tester.widget<TextFormField>(fields.at(index)).controller?.text,
+      ),
+      [
+        'Jane',
+        'Doe',
+        '12345',
+        'jane@richwell.edu.ph',
+        'jane@richwell.edu.ph',
+        'jane_doe',
+        'Password1!',
+        'Password1!',
+      ],
+    );
+    expect(tester.widget<InkWell>(submitInkWell).onTap, isNotNull);
+
     await tester.ensureVisible(createButton);
     await tester.tap(createButton);
     await tester.pump();

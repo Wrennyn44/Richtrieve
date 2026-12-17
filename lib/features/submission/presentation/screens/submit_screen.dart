@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../auth/presentation/state/auth_provider.dart';
+import '../../../feed/data/models/item_model.dart';
 import '../../../map/data/repositories/location_repository.dart';
 import '../../../map/data/map_location.dart';
 import '../../../map/presentation/widgets/leaflet_map_view.dart';
@@ -14,18 +16,27 @@ import '../state/submission_provider.dart';
 
 class SubmitScreen extends StatelessWidget {
   final bool? isLostItem;
-  const SubmitScreen({super.key, this.isLostItem});
+  final ItemModel? existingItem;
+  const SubmitScreen({super.key, this.isLostItem, this.existingItem});
 
   @override
   Widget build(BuildContext context) {
-    return SubmissionWizardScreen(isLostItem: isLostItem ?? true);
+    return SubmissionWizardScreen(
+      isLostItem: isLostItem ?? (existingItem?.type != ItemType.found),
+      existingItem: existingItem,
+    );
   }
 }
 
 class SubmissionWizardScreen extends ConsumerStatefulWidget {
   final bool isLostItem; // Determines if this is a "Lost" or "Found" report
+  final ItemModel? existingItem;
 
-  const SubmissionWizardScreen({super.key, required this.isLostItem});
+  const SubmissionWizardScreen({
+    super.key,
+    required this.isLostItem,
+    this.existingItem,
+  });
 
   @override
   ConsumerState<SubmissionWizardScreen> createState() =>
@@ -52,9 +63,12 @@ class _SubmissionWizardScreenState
   Uint8List? _imageBytes;
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descController = TextEditingController();
+  final TextEditingController _additionalDetailsController =
+      TextEditingController();
   final TextEditingController _locationController = TextEditingController(
     text: 'Richwell Colleges, Inc. (Campus Landmark)',
   );
+  DateTime _dateLost = DateTime.now();
   final TextEditingController _fullNameController = TextEditingController();
   final TextEditingController _gmailController = TextEditingController();
   final TextEditingController _studentIdNameController =
@@ -84,6 +98,19 @@ class _SubmissionWizardScreenState
       _fullNameController.text = user.name;
       _gmailController.text = user.email;
       _studentIdNameController.text = user.studentId ?? '';
+    }
+    final existing = widget.existingItem;
+    if (existing != null) {
+      _titleController.text = existing.title;
+      _descController.text = existing.description;
+      _additionalDetailsController.text = existing.additionalDetails;
+      _locationController.text = existing.locationName;
+      _pinnedLatitude = existing.latitude;
+      _pinnedLongitude = existing.longitude;
+      _dateLost = existing.dateLost ?? existing.reportedAt;
+      if (_categories.contains(existing.category)) {
+        _selectedCategory = existing.category;
+      }
     }
   }
 
@@ -262,6 +289,9 @@ class _SubmissionWizardScreenState
           studentIdFileName: _studentIdFileName,
           latitude: _pinnedLatitude,
           longitude: _pinnedLongitude,
+          dateLost: _dateLost,
+          additionalDetails: _additionalDetailsController.text.trim(),
+          existingItemId: widget.existingItem?.id,
         );
 
     if (mounted) {
@@ -281,9 +311,11 @@ class _SubmissionWizardScreenState
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Report submitted. It will appear on the map after administrator approval.',
+            widget.existingItem != null
+                ? 'Your revised report has been resubmitted for verification.'
+                : 'Your lost item report has been submitted successfully. It is currently awaiting administrator verification.',
           ),
         ),
       );
@@ -296,6 +328,7 @@ class _SubmissionWizardScreenState
     _pageController.dispose();
     _titleController.dispose();
     _descController.dispose();
+    _additionalDetailsController.dispose();
     _locationController.dispose();
     _fullNameController.dispose();
     _gmailController.dispose();
@@ -861,6 +894,92 @@ class _SubmissionWizardScreenState
               borderRadius: BorderRadius.circular(16),
               borderSide: const BorderSide(color: AppColors.border),
             ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 1.6,
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 20),
+        const Text(
+          'Date Lost / Found',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 10),
+        InkWell(
+          onTap: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: _dateLost,
+              firstDate: DateTime(2020),
+              lastDate: DateTime.now(),
+            );
+            if (picked != null && mounted) {
+              setState(() => _dateLost = picked);
+            }
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.calendar_today_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  DateFormat.yMMMd().format(_dateLost),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Text(
+          'Additional Details (Optional)',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextFormField(
+          controller: _additionalDetailsController,
+          maxLines: 2,
+          maxLength: 500,
+          decoration: InputDecoration(
+            hintText: 'Distinguishing marks, serial number, or handover notes...',
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: const BorderSide(
@@ -1109,6 +1228,92 @@ class _SubmissionWizardScreenState
             fillColor: Colors.white,
             counterText: '${_descController.text.length}/500',
             contentPadding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(
+                  color: AppColors.primary,
+                  width: 1.6,
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 20),
+        const Text(
+          'Date Lost / Found',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 10),
+        InkWell(
+          onTap: () async {
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: _dateLost,
+              firstDate: DateTime(2020),
+              lastDate: DateTime.now(),
+            );
+            if (picked != null && mounted) {
+              setState(() => _dateLost = picked);
+            }
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.calendar_today_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  DateFormat.yMMMd().format(_dateLost),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Text(
+          'Additional Details (Optional)',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextFormField(
+          controller: _additionalDetailsController,
+          maxLines: 2,
+          maxLength: 500,
+          decoration: InputDecoration(
+            hintText: 'Distinguishing marks, serial number, or handover notes...',
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: const BorderSide(color: AppColors.border),

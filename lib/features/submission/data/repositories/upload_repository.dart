@@ -19,6 +19,8 @@ abstract class UploadRepository {
   });
 
   Future<void> submitItem(Map<String, dynamic> record);
+
+  Future<void> resubmitItem(String itemId, Map<String, dynamic> record);
 }
 
 class SupabaseUploadRepository implements UploadRepository {
@@ -101,6 +103,7 @@ class SupabaseUploadRepository implements UploadRepository {
         'p_item': {
           'title': record['title'] ?? 'Untitled Item',
           'description': record['description'] ?? '',
+          'additional_details': record['additional_details'] ?? '',
           'category': record['category'] ?? 'Other',
           'type': isLost ? 'lost' : 'found',
           'image_url': record['image_url'],
@@ -108,11 +111,50 @@ class SupabaseUploadRepository implements UploadRepository {
           'location_name': record['location'] ?? 'Campus',
           'latitude': latitude.toDouble(),
           'longitude': longitude.toDouble(),
+          if (record['date_lost'] != null) 'date_lost': record['date_lost'],
         },
         'p_identity': {
           'full_name': record['full_name'] ?? '',
           'student_id_name': record['student_id_name'] ?? '',
           'student_id_image_key': record['student_id_image_key'],
+        },
+      },
+    );
+  }
+
+  @override
+  Future<void> resubmitItem(String itemId, Map<String, dynamic> record) async {
+    if (_client.auth.currentUser == null) {
+      throw StateError('Sign in before resubmitting a report.');
+    }
+    final latitude = record['latitude'];
+    final longitude = record['longitude'];
+    if (latitude is! num ||
+        !latitude.toDouble().isFinite ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude is! num ||
+        !longitude.toDouble().isFinite ||
+        longitude < -180 ||
+        longitude > 180) {
+      throw ArgumentError('Choose a valid map location before resubmitting.');
+    }
+
+    await _client.rpc(
+      'resubmit_item',
+      params: {
+        'p_item_id': itemId,
+        'p_item': {
+          'title': record['title'] ?? 'Untitled Item',
+          'description': record['description'] ?? '',
+          'additional_details': record['additional_details'] ?? '',
+          'category': record['category'] ?? 'Other',
+          'image_url': record['image_url'],
+          'image_key': record['image_key'],
+          'location_name': record['location'] ?? 'Campus',
+          'latitude': latitude.toDouble(),
+          'longitude': longitude.toDouble(),
+          if (record['date_lost'] != null) 'date_lost': record['date_lost'],
         },
       },
     );

@@ -62,17 +62,13 @@ class PendingScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  NotificationButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          const SnackBar(
-                            content: Text('No new notifications.'),
-                          ),
-                        );
-                    },
+                  TextButton.icon(
+                    onPressed: () => context.push('/my-reports'),
+                    icon: const Icon(Icons.assignment_outlined, size: 18),
+                    label: const Text('My Reports'),
                   ),
+                  const SizedBox(width: 4),
+                  const NotificationButton(),
                 ],
               ),
             ),

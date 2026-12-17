@@ -179,17 +179,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ],
                     ),
                   ),
-                  NotificationButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          const SnackBar(
-                            content: Text('No new notifications.'),
-                          ),
-                        );
-                    },
-                  ),
+                  const NotificationButton(),
                 ],
               ),
               const SizedBox(height: 18),

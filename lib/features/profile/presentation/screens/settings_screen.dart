@@ -241,7 +241,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               iconColor: AppTokens.primary,
                               iconBackground: AppTokens.primaryContainer,
                               label: 'My reports',
-                              onTap: () => context.go('/'),
+                              onTap: () => context.push('/my-reports'),
                             ),
                             const Divider(height: 1),
                             MenuRow(

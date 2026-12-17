@@ -89,6 +89,9 @@ class _TestUploadRepository implements UploadRepository {
 
   @override
   Future<void> submitItem(Map<String, dynamic> record) async {}
+
+  @override
+  Future<void> resubmitItem(String itemId, Map<String, dynamic> record) async {}
 }
 
 class _DelayedSubmitRepository implements UploadRepository {
@@ -114,4 +117,7 @@ class _DelayedSubmitRepository implements UploadRepository {
     submissionCount++;
     return completer.future;
   }
+
+  @override
+  Future<void> resubmitItem(String itemId, Map<String, dynamic> record) async {}
 }
